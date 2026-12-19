@@ -248,6 +248,11 @@ export default function Login() {
           </>
         )}
         {err && <p role="alert">{err}</p>}
+        {pending && otp && (
+          <button type="button" className="light" disabled={busy} onClick={() => change('login')}>
+            {t('Use password', 'पासवर्ड से लॉग इन')}
+          </button>
+        )}
       </div>
     </section>
   );

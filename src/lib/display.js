@@ -110,6 +110,15 @@ export function errorText(e, hi) {
       'This number is already registered. Sign in instead.': 'यह नंबर पहले से जुड़ा है। लॉग इन करें।',
       'Enter a valid Indian mobile number.': 'सही मोबाइल नंबर डालें।',
       'Too many attempts. Please wait and try again.': 'कुछ देर बाद फिर कोशिश करें।',
+      'Too many SMS attempts. Wait before requesting a new code.':
+        'कई बार कोड भेजा गया है। कुछ देर बाद कोशिश करें।',
+      'The SMS trial can only send codes to numbers registered with the provider.':
+        'अभी केवल SMS सेवा में पहले से दर्ज नंबर पर कोड भेज सकते हैं।',
+      'The provider blocked SMS delivery to this number.': 'SMS सेवा ने इस नंबर पर कोड रोक दिया है।',
+      'Check the mobile number. This number cannot receive a code.':
+        'मोबाइल नंबर जाँचें। इस नंबर पर कोड नहीं भेज सकते।',
+      'The SMS service needs attention. Please contact support.':
+        'SMS सेवा में दिक्कत है। सहायता के लिए संपर्क करें।',
       'SMS is unavailable. Please try again later.': 'अभी SMS नहीं भेज पाए। बाद में कोशिश करें।',
       'Use your password first and verify your number in My farm.':
         'पासवर्ड से लॉग इन करें और मेरा खेत में नंबर सत्यापित करें।',

@@ -74,7 +74,15 @@ export async function verifyRequest(endpoint = '', params, env = process.env) {
   );
   if (response.status === 401) access = undefined;
   if (endpoint === 'VerificationCheck' && response.status === 404) return {};
-  if (!response.ok) throw Error('Twilio HTTP ' + response.status);
+  if (!response.ok) {
+    // Provider messages and URLs can contain the recipient. Retain numeric codes only.
+    const body = await response.json().catch(() => null);
+    const code = Number.isInteger(body?.code) ? body.code : null;
+    throw Object.assign(Error('Twilio HTTP ' + response.status), {
+      providerStatus: response.status,
+      providerCode: code,
+    });
+  }
   return response.json();
 }
 export async function checkService(env = process.env) {
@@ -85,4 +93,16 @@ export async function checkService(env = process.env) {
   )
     throw Error('Service mismatch');
   return 'Verify service accessible. Use the app to confirm SMS delivery.';
+}
+
+export function smsFailure(error) {
+  const code = error?.providerCode;
+  const status = error?.providerStatus;
+  if (status === 429 || [20429, 60202, 60203, 60207, 60212, 60245].includes(code))
+    return 'sms_limit';
+  if (code === 21608) return 'sms_trial';
+  if ([60238, 60410, 21408, 60223, 21612].includes(code)) return 'sms_blocked';
+  if ([21211, 21614, 60205].includes(code)) return 'sms_number';
+  if ([401, 403, 404].includes(status) || code === 20003) return 'sms_config';
+  return 'sms_unavailable';
 }

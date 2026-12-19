@@ -15,8 +15,9 @@ import farmerRoutes from './routes/farmer.js';
 import { requireAuth } from './middleware/requireAuth.js';
 
 import diary from './routes/diary.js';
-import { smsMode } from './utils/twilio.js';
+import { smsMode, checkService, smsFailure } from './utils/twilio.js';
 import { db } from './utils/store.js';
+let verifyAccess = 'unchecked';
 const traffic = new Map();
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -28,7 +29,7 @@ app.use((req, res, next) => {
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
     'Content-Security-Policy':
-      "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+      "default-src 'self'; connect-src 'self' https://api.open-meteo.com; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
   });
   next();
 });
@@ -64,6 +65,8 @@ app.get('/api/health', async (req, res) => {
     message: 'Crop-Sathi API is up and running 🌱',
     integrations: { sms: smsMode(), dataGovIn: Boolean(process.env.DATA_GOV_IN_API_KEY) },
     database: 'MongoDB',
+    verifyAccess,
+    revision: process.env.RENDER_GIT_COMMIT?.slice(0, 7),
   });
 });
 
@@ -99,6 +102,24 @@ app.use((req, res) => {
 
 export default app;
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  // A read-only service check does not send a verification or block startup.
+  if (smsMode() === 'ready') {
+    verifyAccess = 'checking';
+    checkService().then(
+      () => {
+        verifyAccess = 'accessible';
+      },
+      (error) => {
+        verifyAccess = smsFailure(error);
+        console.warn(
+          'Verify service check failed',
+          verifyAccess,
+          error.providerStatus || '-',
+          error.providerCode || '-',
+        );
+      },
+    );
+  }
   app.listen(PORT, process.env.HOST || '127.0.0.1', () =>
     console.log('Crop Sathi API listening on port ' + PORT),
   );

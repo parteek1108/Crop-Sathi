@@ -1,3 +1,5 @@
+import { readForecast, buildTimingAdvice, threeDayOutlook } from '../../shared/weather.js';
+
 async function request(path, options = {}) {
   const res = await fetch('/api' + path, {
     credentials: 'same-origin',
@@ -17,21 +19,48 @@ async function request(path, options = {}) {
   return json;
 }
 const post = (path, body) => request(path, { method: 'POST', body: JSON.stringify(body) });
+// Keep the same date/range checks on both paths. No credentials, API keys or
+// account data are passed to Open-Meteo. Never retry a write or a text message.
+export async function weatherForecast({ lat, lon }) {
+  try {
+    const result = await request('/weather/forecast?' + new URLSearchParams({ lat, lon }), {
+      signal: AbortSignal.timeout(5500),
+    });
+    if (result.success && result.data?.length === 7) return result;
+  } catch (error) {
+    if (error.status >= 400 && error.status < 500 && error.status !== 429) throw error;
+  }
+  const result = await readForecast(lat, lon);
+  return { success: true, source: 'live', provider: 'Open-Meteo', ...result };
+}
+
 export const api = {
   places: (location) => post('/crop-advisory/places', { location }),
-  recommend: (input) => post('/crop-advisory/recommend', input),
+  recommend: async (input) => {
+    const result = await post('/crop-advisory/recommend', input);
+    if (!result.weather) {
+      const direct = await readForecast(input.latitude, input.longitude).catch(() => null);
+      if (direct) result.weather = threeDayOutlook(direct.data);
+    }
+    return result;
+  },
 
   getFertilizerCrops: () => request('/fertilizers/crops'),
   getFertilizerStages: () => request('/fertilizers/stages'),
-  getFertilizerRecommendations: (crop, stage, opts = {}) => {
+  getFertilizerRecommendations: async (crop, stage, opts = {}) => {
     const q = new URLSearchParams({ ...(stage ? { stage } : {}), ...opts });
-    return request(`/fertilizers/${encodeURIComponent(crop)}?${q}`);
+    const result = await request(`/fertilizers/${encodeURIComponent(crop)}?${q}`);
+    if (result.timing?.status === 'unknown') {
+      const direct = await readForecast(opts.lat, opts.lon).catch(() => null);
+      if (direct) result.timing = buildTimingAdvice(direct.data);
+    }
+    return result;
   },
 
   marketOptions: () => request('/market-prices/options'),
   getMarketPrices: (params = {}) => request(`/market-prices?${new URLSearchParams(params)}`),
 
-  getWeatherForecast: (params = {}) => request(`/weather/forecast?${new URLSearchParams(params)}`),
+  getWeatherForecast: weatherForecast,
 
   getCropDetails: (cropName) => request(`/dashboard/${encodeURIComponent(cropName)}/details`),
 

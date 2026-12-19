@@ -1,3 +1,4 @@
+import { threeDayOutlook } from '../../shared/weather.js';
 import blocks from '../data/groundwater.json' with { type: 'json' };
 import { clean } from './nearby.js';
 import { compare, valid } from './climate.js';
@@ -39,13 +40,7 @@ export function districtInfo({ state, district, town, block }) {
 export async function outlook(latitude, longitude) {
   try {
     const days = await fetchForecast(latitude, longitude, 'Farm');
-    const highs = days.slice(0, 3).map((d) => d.temperature.max);
-    const lows = days.slice(0, 3).map((d) => d.temperature.min);
-    return {
-      high: Math.max(...highs),
-      low: Math.min(...lows),
-      rain: Math.max(...days.slice(0, 3).map((d) => d.precipitation)),
-    };
+    return threeDayOutlook(days);
   } catch {
     return null;
   }

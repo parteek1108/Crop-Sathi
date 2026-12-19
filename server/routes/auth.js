@@ -1,3 +1,4 @@
+import { smsFailure } from '../utils/twilio.js';
 import { Router } from 'express';
 import { updateProfile, findUserByPhone, createUser, publicUser } from '../utils/store.js';
 import { normalizePhone } from '../utils/phone.js';
@@ -9,7 +10,25 @@ import { smsMode, allow, sendSMS, checkSMS } from '../utils/verify.js';
 const router = Router();
 const fail = (res, status, message) => res.status(status).json({ success: false, message });
 const limited = (res) => fail(res, 429, 'Too many attempts. Please wait and try again.');
-const unavailable = (res) => fail(res, 503, 'SMS is unavailable. Please try again later.');
+function unavailable(res, error) {
+  const reason = smsFailure(error);
+  if (error)
+    console.warn(
+      'Verify request failed',
+      reason,
+      error.providerStatus || '-',
+      error.providerCode || '-',
+    );
+  const message = {
+    sms_limit: 'Too many SMS attempts. Wait before requesting a new code.',
+    sms_trial: 'The SMS trial can only send codes to numbers registered with the provider.',
+    sms_blocked: 'The provider blocked SMS delivery to this number.',
+    sms_number: 'Check the mobile number. This number cannot receive a code.',
+    sms_config: 'The SMS service needs attention. Please contact support.',
+    sms_unavailable: 'SMS is unavailable. Please try again later.',
+  }[reason];
+  res.status(reason === 'sms_limit' ? 429 : 503).json({ success: false, message });
+}
 const wrong = (res) => fail(res, 400, 'Incorrect or expired OTP. Try again.');
 const duplicate = (res) => fail(res, 409, 'This number is already registered. Sign in instead.');
 const finish = async (req, res, user, isNew = false) => {
@@ -68,8 +87,8 @@ router.post(
     try {
       await sendSMS(phone, purpose);
       res.json({ success: true });
-    } catch {
-      return unavailable(res);
+    } catch (error) {
+      return unavailable(res, error);
     }
   }),
 );
@@ -90,8 +109,8 @@ router.post(
     if (verified) {
       try {
         if (!(await checkSMS(phone, 'signup', code))) return wrong(res);
-      } catch {
-        return unavailable(res);
+      } catch (error) {
+        return unavailable(res, error);
       }
     }
     const [geo, passwordHash] = await Promise.all([
@@ -131,8 +150,8 @@ router.post(
     try {
       if (!user?.verified || !(await checkSMS(req.phone, 'login', req.body.code)))
         return wrong(res);
-    } catch {
-      return unavailable(res);
+    } catch (error) {
+      return unavailable(res, error);
     }
     return finish(req, res, user);
   }),
@@ -145,8 +164,8 @@ router.post(
     try {
       if (req.user.phone !== req.phone || !(await checkSMS(req.phone, 'verify', req.body.code)))
         return wrong(res);
-    } catch {
-      return unavailable(res);
+    } catch (error) {
+      return unavailable(res, error);
     }
     await updateProfile(req.user, { verified: true });
     res.json({ success: true, user: publicUser({ ...req.user, verified: true }) });
