@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Crop Sathi · Connect services</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f5f6f1;color:#16392e;font:16px/1.55 system-ui,sans-serif;margin:0}
+main{width:min(760px,92%);margin:38px auto}
+header{background:#064f3f;color:white;padding:26px 30px;border-radius:20px}
+.brand{font-size:15px;color:#fadb7f;letter-spacing:1px;font-weight:800}
+h1,h2,p{margin:0}h1{font-size:clamp(26px,4vw,36px);letter-spacing:-1.5px;margin:5px 0}
+header p{color:#def1df}
+details{border:1px solid #d9e3da;border-radius:16px;margin:15px 0;background:white;padding:18px 24px}
+summary{cursor:pointer;font-size:19px;font-weight:700}
+summary span{float:right;font-size:13px;background:#edf2e9;border-radius:20px;padding:4px 12px;color:#486256}
+summary span.ok{background:#d6f7d6;color:#156330}
+form{display:grid;gap:14px;margin-top:13px}
+form p,footer{color:#52675d;font-size:14px}
+label{font-weight:650;font-size:15px;display:grid;gap:6px}
+a{color:#126454;font-weight:650}
+input,select,button{font:inherit;min-height:46px;border:1px solid #bfcfc4;border-radius:10px;padding:10px 13px;background:white;width:100%;min-width:0}
+button{background:#075744;color:white;font-weight:700;cursor:pointer;border:0;max-width:fit-content;padding:11px 21px}
+button:disabled{opacity:.6;cursor:wait}
+output{font-size:15px;font-weight:600;color:#176333}
+output:empty{display:none}
+.error{color:#973d16}
+#finish{width:100%;max-width:none;background:#ffcf61;color:#10362b;font-size:17px}
+#notice{display:block;margin:14px auto}
+#notice:empty{display:none}
+footer{margin-top:18px}
+@media(max-width:480px){details,header{padding:17px}summary{font-size:16px}summary span{font-size:11px}main{margin-top:16px}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand">CROP SATHI</div><h1>Connect your services</h1>
+<p>Set up your farm database, daily prices and SMS sign-in. Each connection is checked before saving.</p></header>
+<details id="mongo" open>
+<summary><span>Required</span>1 &nbsp; MongoDB Atlas</summary>
+<form autocomplete="off">
+<p>In <a href="https://cloud.mongodb.com/" rel="noreferrer" target="_blank">Atlas</a>, open Network Access → IP Access List → Add IP Address → Add My Current IP Address. Give the database user readWrite on <b>crop_sathi</b>. Copy the URI from Connect → Drivers.</p>
+<label>MongoDB connection string<input type="password" name="uri" required autocomplete="off" placeholder="mongodb+srv://…"/></label>
+<label>Password if the URI contains &lt;db_password&gt;<input type="password" name="password" autocomplete="new-password" placeholder="Leave blank if already in the URI"/></label>
+<p>Use the new database password. The check writes, reads and removes one temporary record.</p>
+<button>Check and save database</button><output role="status"></output>
+</form></details>
+<details id="mandi">
+<summary><span>Optional</span>2 &nbsp; Mandi prices</summary>
+<form autocomplete="off">
+<p>Use the API key from your <a href="https://data.gov.in/" rel="noreferrer" target="_blank">data.gov.in</a> account for AGMARKNET daily prices. The check requests the first page for Haryana.</p>
+<label>Government API key<input type="password" name="key" autocomplete="off" required/></label>
+<button>Check and save mandi key</button><output role="status"></output>
+</form></details>
+<details id="sms">
+<summary><span>Optional</span>3 &nbsp; Twilio Verify</summary>
+<form autocomplete="off">
+<p>Open <a href="https://console.twilio.com/" rel="noreferrer" target="_blank">Twilio Console</a> → Verify → Services. Check India SMS permissions. On a trial, use a verified recipient. Copy the VA service ID from Verify, including both letters.</p>
+<label>Verify Service SID<input type="password" required name="service" placeholder="VA…" autocomplete="off"/></label>
+<label>Credential type<select name="method">
+<option value="oauth">OAuth app · Client ID + Client Secret</option>
+<option value="api">API key · SK + API Key Secret</option>
+<option value="account">Account · AC + Auth Token</option>
+</select></label>
+<p id="pairHint">Use the Client ID from the same OAuth app as the Client Secret. Choose the Client Credentials grant. An Account SID belongs with an Auth Token.</p>
+<label><span id="key">Client ID</span><input type="password" required name="key" autocomplete="off"/></label>
+<label><span id="secret">Client Secret</span><input type="password" required name="secret" autocomplete="new-password"/></label>
+<p>This verifies service access without sending a text. Saving enables SMS verification for new accounts. SMS delivery may cost money.</p>
+<button>Check and save Twilio</button><output role="status"></output>
+</form></details>
+<button id="finish">@@MODE@@</button>
+<output id="notice" role="status"></output>
+<footer>Only the setup page on your computer can change these settings. The app keeps the values in your user folder, outside the project. Never share the setup link or your credentials.</footer>
+</main>
+<script nonce="@@TICKET@@">
+const saved=@@SAVED@@
+const el=id=>document.getElementById(id)
+const method=document.querySelector('[name=method]')
+function credential(){
+ const labels={oauth:['Client ID','Client Secret'],api:['API Key SID (SK…)','API Key Secret'],account:['Account SID (AC…)','Auth Token']}
+ const [key,secret]=labels[method.value]
+ el('pairHint').hidden=method.value!=='oauth'
+ el('key').textContent=key
+ el('secret').textContent=secret
+ for(const input of el('sms').querySelectorAll('[name=key],[name=secret]'))input.value=''
+}
+method.addEventListener('change',credential)
+function render(){
+ for(const [key,on] of Object.entries(saved)){
+   if(on){
+    const badge=el(key).querySelector('summary span')
+    badge.className='ok';badge.textContent='Saved'
+   }
+ }
+}
+render()
+if(saved.mongo)el('mongo').open=false
+async function run(action,form){
+ const out=form?form.querySelector('output'):el('notice')
+ const controls=document.querySelectorAll('button')
+ controls.forEach(b=>b.disabled=true)
+ out.textContent='Checking…';out.className=''
+ let finished=false
+ try{
+   const body=form?Object.fromEntries(new FormData(form)):{}
+   const response=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json','X-Setup':'@@TICKET@@'},body:JSON.stringify({action,...body})})
+   const result=await response.json()
+   out.textContent=result.message
+   if(!response.ok){out.className='error';return}
+   if(form){
+    form.reset()
+    if(action==='sms')credential()
+    Object.assign(saved,result.saved);render()
+    const next=Object.keys(saved).find(k=>!saved[k])
+    if(next)el(next).open=true
+   }else{
+     finished=true
+     for(const block of document.querySelectorAll('details'))block.remove()
+     el('finish').remove()
+   }
+ }catch{out.className='error';out.textContent='Setup unavailable. Restart setup from the project folder.'}
+ finally{if(!finished)controls.forEach(b=>b.disabled=false)}
+}
+document.querySelectorAll('form').forEach(form=>form.addEventListener('submit',e=>{e.preventDefault();run(form.parentNode.id,form)}))
+el('finish').addEventListener('click',()=>run('finish'))
+</script>
+</body></html>

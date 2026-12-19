@@ -1,335 +1,387 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import PropTypes from 'prop-types';
+import { MapPin, LogOut, Plus, Trash2, ShieldCheck, ArrowRight } from 'lucide-react';
+import { useAuth } from '../context/useAuth';
 import { api } from '../api/client';
-import './FarmerProfile.css';
-import './Dashboard.css';
+import { today, fmt, cropName, errorText, marketCrop } from '../lib/display';
+import Diary from '../components/Diary';
+import { OTPForm } from './Login';
 
-const EMPTY_FORM = { name: '', variety: '', area: '', areaUnit: 'acre', plantedDate: '' };
-const isoDate = (d) => d.toISOString().slice(0, 10);
-const fmt = (s) => new Date(`${s}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-
-const FarmerProfile = () => {
-  const { farmer, logout, updateFarmer } = useAuth();
-  const [profile, setProfile] = useState(null);
-  const [weather, setWeather] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  const [form, setForm] = useState(EMPTY_FORM);
-  const [adding, setAdding] = useState(false);
-  const [formError, setFormError] = useState('');
-
-  const [editLoc, setEditLoc] = useState(false);
-  const [locValue, setLocValue] = useState('');
-  const [locBusy, setLocBusy] = useState(false);
-  const [locError, setLocError] = useState('');
-
-  const [guideCrop, setGuideCrop] = useState(null);
-  const [guide, setGuide] = useState(null);
-  const [activeTab, setActiveTab] = useState('overview');
-
-  const load = useCallback(async () => {
+function Guide({ name }) {
+  const { t } = useAuth();
+  const [guide, show] = useState(null);
+  const [failed, fail] = useState(false);
+  async function load(e) {
+    if (!e.currentTarget.open || guide) return;
     try {
-      const [p, w] = await Promise.all([
-        api.getFarmerProfile(),
-        api.getWeatherForecast({
-          lat: farmer.latitude, lon: farmer.longitude, location: farmer.resolvedLocation || farmer.location,
-        }),
-      ]);
-      setProfile(p.data);
-      setWeather(w);
-      setError('');
-    } catch (err) {
-      if (err.status !== 401) setError('Could not reach the backend server. Please make sure it is running.');
-    } finally {
-      setLoading(false);
-    }
-  }, [farmer]);
-
-  useEffect(() => { load(); }, [load]);
-
-  const addCrop = async (e) => {
-    e.preventDefault();
-    setAdding(true);
-    setFormError('');
-    try {
-      await api.addCrop({ ...form, area: Number(form.area) });
-      setForm(EMPTY_FORM);
-      await load();
-    } catch (err) {
-      setFormError(err.message);
-    } finally {
-      setAdding(false);
-    }
-  };
-
-  const removeCrop = async (crop) => {
-    if (!window.confirm(`Remove ${crop.name} from your farm?`)) return;
-    try {
-      await api.deleteCrop(crop.id);
-      if (guideCrop === crop.name) setGuideCrop(null);
-      await load();
-    } catch (err) {
-      setError(err.message);
-    }
-  };
-
-  const saveLocation = async (e) => {
-    e.preventDefault();
-    setLocBusy(true);
-    setLocError('');
-    try {
-      const res = await api.updateLocation(locValue);
-      updateFarmer(res.data);
-      setEditLoc(false);
-    } catch (err) {
-      setLocError(err.message);
-    } finally {
-      setLocBusy(false);
-    }
-  };
-
-  const openGuide = async (name) => {
-    if (guideCrop === name) { setGuideCrop(null); return; }
-    setGuideCrop(name);
-    setActiveTab('overview');
-    setGuide(null);
-    try {
-      const res = await api.getCropDetails(name);
-      setGuide(res.data);
+      fail(false);
+      show((await api.getCropDetails(name)).data);
     } catch {
-      setGuide({ stages: [], irrigation: [], fertilizer: [], pests: [] });
+      fail(true);
     }
-  };
-
-  if (loading) {
-    return (
-      <div className="farmer-profile"><div className="container"><p style={{ padding: '2rem 0' }}>Loading your farm data...</p></div></div>
-    );
   }
-
-  const todayWx = weather?.data?.[0];
-  const urgentAlerts = weather?.data?.slice(0, 2).filter((d) => d.alert) || [];
-  const minDate = isoDate(new Date(Date.now() - 730 * 86400000));
-
   return (
-    <div className="farmer-profile">
-      <div className="container">
-        <div className="profile-header">
-          <div>
-            <h1>👤 {farmer.name}'s Farm</h1>
-            <p className="profile-meta">
-              📍 {farmer.resolvedLocation || farmer.location} &nbsp;•&nbsp; 📞 +91 {farmer.phone}
-              {' '}<button className="link-small" onClick={() => { setEditLoc(!editLoc); setLocValue(farmer.location); setLocError(''); }}>
-                {editLoc ? 'cancel' : 'change location'}
+    <details onToggle={load}>
+      <summary>{t('Field guide', 'खेती की जानकारी (अंग्रेज़ी)')}</summary>
+      {failed ? (
+        <p>{t('Reopen to retry.', 'फिर खोलें।')}</p>
+      ) : !guide ? (
+        <p>…</p>
+      ) : (
+        <>
+          <small>
+            {t(
+              'General reference only. Confirm details locally.',
+              'सामान्य जानकारी है। स्थानीय स्तर पर पुष्टि करें।',
+            )}
+          </small>
+          {['stages', 'irrigation', 'fertilizer', 'pests'].map((k) => (
+            <details key={k}>
+              <summary>
+                {
+                  {
+                    stages: 'Growth stages',
+                    irrigation: 'Irrigation',
+                    fertilizer: 'Fertilizer',
+                    pests: 'Pests',
+                  }[k]
+                }
+              </summary>
+              {guide[k].map((g, i) => (
+                <div className="inset" key={i}>
+                  <b>{g.pest || g.stage}</b>
+                  <p>
+                    {[
+                      g.duration,
+                      g.days && 'Day ' + g.days,
+                      g.description,
+                      g.fertilizer,
+                      g.quantity,
+                      g.symptoms,
+                      g.prevention,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                  {g.tasks && (
+                    <ul>
+                      {g.tasks.map((task) => (
+                        <li key={task}>{task}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </details>
+          ))}
+        </>
+      )}
+    </details>
+  );
+}
+Guide.propTypes = { name: PropTypes.string };
+
+export default function FarmerProfile({ diary = false }) {
+  const { farmer, t, hi, logout, updateFarmer, sms, choose } = useAuth();
+  const [info, show] = useState(null),
+    [error, fail] = useState(''),
+    [busy, wait] = useState(false);
+  const [add, open] = useState(false),
+    [location, edit] = useState(false),
+    [verify, start] = useState(false);
+  const [markets, list] = useState([]);
+  const load = useCallback(async () => {
+    const [p, e] = await Promise.all([api.getFarmerProfile(), api.entries()]);
+    if (p.data.user.id === farmer.id) show({ ...p.data, entries: e.data });
+  }, [farmer.id]);
+  useEffect(() => {
+    load().catch((e) => fail(e.message));
+    api
+      .marketOptions()
+      .then((r) => list(r.crops))
+      .catch(() => {});
+  }, [load]);
+  async function perform(action, refresh = true) {
+    wait(true);
+    fail('');
+    try {
+      await action();
+      if (refresh) await load();
+    } catch (e) {
+      fail(errorText(e, hi));
+    } finally {
+      wait(false);
+    }
+  }
+  function saveCrop(e) {
+    e.preventDefault();
+    const input = Object.fromEntries(new FormData(e.currentTarget));
+    perform(async () => {
+      await api.addCrop(input);
+      open(false);
+    });
+  }
+  function saveLocation(e) {
+    e.preventDefault();
+    const name = new FormData(e.currentTarget).get('location');
+    perform(async () => {
+      updateFarmer((await api.updateLocation(name)).data);
+      edit(false);
+    });
+  }
+  const min = new Date(Date.parse(today()) - 730 * 86400000).toISOString().slice(0, 10);
+  const unit = (u) => (u === 'acre' ? t('acre', 'एकड़') : t('hectare', 'हेक्टेयर'));
+  const due = info?.entries.filter((e) => e.kind === 'task' && !e.done && e.day <= today()).length;
+  return (
+    <section className="stack">
+      <div className="row">
+        <h1>{diary ? t('Farm diary', 'खेत की डायरी') : t('My farm', 'मेरा खेत')}</h1>
+        <button className="light slim" disabled={busy} onClick={() => perform(logout, false)}>
+          <LogOut size={17} />
+          {t('Log out', 'लॉग आउट')}
+        </button>
+      </div>
+      <div className="tabs">
+        <Link className={!diary ? 'selected' : ''} to="/farmer-profile">
+          {t('My crops', 'मेरी फ़सलें')}
+        </Link>
+        <Link className={diary ? 'selected' : ''} to="/diary">
+          {t('Farm diary', 'खेत की डायरी')}
+          {due ? ' · ' + due : ''}
+        </Link>
+      </div>
+      {error && (
+        <div role="alert" className="row">
+          {error}
+          <button className="light" onClick={() => perform(load, false)}>
+            {t('Reload', 'फिर देखें')}
+          </button>
+        </div>
+      )}
+      {!info ? (
+        !error && <p role="status">{t('Loading your farm…', 'खेत की जानकारी…')}</p>
+      ) : diary ? (
+        <Diary entries={info.entries} crops={info.plantedCrops} busy={busy} perform={perform} />
+      ) : (
+        <>
+          <div className="card stack">
+            <div className="row">
+              <div>
+                <h2>{farmer.name}</h2>
+                <p>
+                  <MapPin size={15} /> {farmer.resolvedLocation || farmer.location} · +91 ••••••
+                  {farmer.phone.slice(-4)} {farmer.verified && <ShieldCheck size={17} />}
+                </p>
+              </div>
+              <button className="light slim" onClick={() => edit(!location)}>
+                {location ? t('Cancel', 'रद्द करें') : t('Change location', 'जगह बदलें')}
               </button>
-            </p>
-            {farmer.geocoded
-              ? <span className="live-badge">🌍 Location verified via live geocoding</span>
-              : <span className="live-badge warn">⚠️ Location could not be verified - weather may be for Delhi. Try "change location".</span>}
-            {editLoc && (
-              <form className="loc-form" onSubmit={saveLocation}>
-                <input value={locValue} onChange={(e) => setLocValue(e.target.value)} placeholder="e.g. Jind, Haryana" required />
-                <button className="btn-mini" disabled={locBusy}>{locBusy ? 'Saving...' : 'Save'}</button>
-                {locError && <span className="form-error-inline">{locError}</span>}
+            </div>
+            {!farmer.geocoded && (
+              <div className="note">
+                {t(
+                  'Town not found. Add a nearby town and state to use local reports.',
+                  'जगह नहीं मिली। पास का शहर और राज्य डालें।',
+                )}
+              </div>
+            )}
+            {location && (
+              <form className="actions" onSubmit={saveLocation}>
+                <input
+                  name="location"
+                  defaultValue={farmer.location}
+                  aria-label={t('Town', 'शहर')}
+                  required
+                  minLength={2}
+                  maxLength={100}
+                />
+                <button disabled={busy}>{t('Save location', 'जगह सेव करें')}</button>
               </form>
             )}
+            <div className="actions">
+              {farmer.geocoded && (
+                <Link className="text" to="/weather-alerts" onClick={() => choose(null)}>
+                  {t('Farm weather', 'खेत का मौसम')}
+                  <ArrowRight size={17} />
+                </Link>
+              )}
+              {!farmer.verified && sms === 'ready' && (
+                <button className="light slim" onClick={() => start(!verify)}>
+                  {verify
+                    ? t('Cancel', 'रद्द करें')
+                    : t('Verify mobile for SMS login', 'SMS लॉग इन चालू करें')}
+                </button>
+              )}
+            </div>
+            {verify && !farmer.verified && (
+              <OTPForm
+                phone={farmer.phone}
+                purpose="verify"
+                busy={busy}
+                setBusy={wait}
+                fail={fail}
+                onSubmit={(code) =>
+                  perform(async () =>
+                    updateFarmer((await api.verifyOTP({ phone: farmer.phone, code })).user),
+                  )
+                }
+              />
+            )}
           </div>
-          <button className="logout-btn" onClick={logout}>Logout</button>
-        </div>
-
-        {error && <p className="profile-error">{error}</p>}
-
-        {urgentAlerts.length > 0 && weather.source === 'live' && (
-          <div className="urgent-banner">
-            {urgentAlerts.map((day) => (
-              <div key={day.id} className="urgent-alert-row">
-                <span className="urgent-icon">⚠️</span>
-                <div><strong>{day.alert} — {day.day}</strong><p>{day.recommendation}</p></div>
-              </div>
+          <div className="row">
+            <h2>
+              {t('Planted crops', 'बोई गई फ़सलें')} ({info.plantedCrops.length})
+            </h2>
+            <button onClick={() => open(!add)}>
+              {!add && <Plus size={19} />}
+              {add ? t('Cancel', 'रद्द करें') : t('Add crop', 'फ़सल जोड़ें')}
+            </button>
+          </div>
+          {add && (
+            <form className="card" onSubmit={saveCrop}>
+              <fieldset disabled={busy} className="stack">
+                <div className="grid two">
+                  <label>
+                    {t('Crop', 'फ़सल')}
+                    <select name="name" defaultValue="Wheat">
+                      {info.cropOptions.map((c) => (
+                        <option value={c} key={c}>
+                          {cropName(c, hi)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    {t('Variety (optional)', 'किस्म (वैकल्पिक)')}
+                    <input name="variety" maxLength={60} placeholder="HD-2967" />
+                  </label>
+                  <label>
+                    {t('Area', 'क्षेत्रफल')}
+                    <input name="area" type="number" step=".01" min=".01" max="10000" required />
+                  </label>
+                  <label>
+                    {t('Unit', 'इकाई')}
+                    <select name="areaUnit">
+                      <option value="acre">{unit('acre')}</option>
+                      <option value="hectare">{unit('hectare')}</option>
+                    </select>
+                  </label>
+                  <label>
+                    {t('Sowing date', 'बुवाई की तारीख')}
+                    <input
+                      name="plantedDate"
+                      type="date"
+                      min={min}
+                      max={today()}
+                      defaultValue={today()}
+                      required
+                    />
+                  </label>
+                </div>
+                <div>
+                  <button>{t('Save crop', 'फ़सल सेव करें')}</button>
+                </div>
+              </fieldset>
+            </form>
+          )}
+          {!info.plantedCrops.length && !add && (
+            <p className="note">
+              {t(
+                'Add your first crop to track days since sowing, area and expenses.',
+                'बुवाई के दिन, क्षेत्रफल और खर्च देखने के लिए फ़सल जोड़ें।',
+              )}
+            </p>
+          )}
+          <div className="grid two">
+            {info.plantedCrops.map((c) => (
+              <article key={c.id} className="card stack">
+                <div className="row">
+                  <h2>
+                    {cropName(c.name, hi)} {c.variety}
+                  </h2>
+                  <button
+                    className="icon"
+                    disabled={busy}
+                    aria-label={t('Remove crop', 'फ़सल हटाएँ')}
+                    onClick={() => {
+                      if (
+                        confirm(
+                          t(
+                            'Remove this crop? Diary entries will be retained.',
+                            'फ़सल हटाएँ? डायरी के रिकॉर्ड रहेंगे।',
+                          ),
+                        )
+                      )
+                        perform(() => api.deleteCrop(c.id));
+                    }}
+                  >
+                    <Trash2 size={18} />
+                  </button>
+                </div>
+                <b>
+                  {c.area} {unit(c.areaUnit)}
+                  {!hi && c.area !== 1 ? 's' : ''} · {fmt(c.plantedDate, hi)} ·{' '}
+                  {c.daysSincePlanting} {t('days', 'दिन')}
+                </b>
+                {c.expectedHarvest && (
+                  <>
+                    <progress value={c.progress} max="100" />
+                    <span>
+                      {t(
+                        c.stageLabel,
+                        {
+                          sowing: 'बुवाई',
+                          vegetative: 'बढ़त',
+                          flowering: 'फूल या फल',
+                          harvest: 'कटाई',
+                        }[c.stageKey],
+                      )}{' '}
+                      · {t('Estimated harvest', 'कटाई का अनुमान')} {fmt(c.expectedHarvest, hi)}
+                    </span>
+                  </>
+                )}
+                <div className="actions">
+                  <Link
+                    className="light btn slim"
+                    onClick={() => choose(null)}
+                    to={
+                      '/fertilizer-advisory?' +
+                      new URLSearchParams({
+                        crop: c.name,
+                        area: c.area,
+                        unit: c.areaUnit,
+                        stage: c.fertilizerStage || '',
+                      })
+                    }
+                  >
+                    {t('Fertilizer guide', 'खाद की मात्रा')}
+                  </Link>
+                  {markets.includes(marketCrop(c.name)) && (
+                    <Link
+                      className="light btn slim"
+                      onClick={() => choose(null)}
+                      to={'/market-prices?crop=' + encodeURIComponent(marketCrop(c.name))}
+                    >
+                      {t('Mandi prices', 'मंडी भाव')}
+                    </Link>
+                  )}
+                </div>
+                {c.hasGuide && <Guide name={c.name} />}
+              </article>
             ))}
           </div>
-        )}
-
-        {todayWx && (
-          <div className="weather-snapshot">
-            <div className="weather-snapshot-icon">{todayWx.icon}</div>
-            <div>
-              <h3>Today in {todayWx.location}: {todayWx.temperature.max}° / {todayWx.temperature.min}°C</h3>
-              <p>{todayWx.condition} — {todayWx.recommendation}</p>
-              <span className={`source-tag ${weather.source}`}>
-                {weather.source === 'live' ? '🟢 Live data from Open-Meteo API' : '🟡 Showing sample data (live API unreachable)'}
-              </span>
-            </div>
-          </div>
-        )}
-
-        {profile && (
-          <>
-            <div className="stats-row">
-              <div className="stat-card"><span className="stat-number">{profile.totalPlanted}</span><span className="stat-label">Crops Planted</span></div>
-              <div className="stat-card"><span className="stat-number">{profile.notPlantedCrops.length}</span><span className="stat-label">Not Planted Yet</span></div>
-              <div className="stat-card"><span className="stat-number">{profile.totalKnownCrops}</span><span className="stat-label">Crops Tracked</span></div>
-            </div>
-
-            <div className="crops-section">
-              <h2>🌾 My Crops</h2>
-              {profile.plantedCrops.length === 0 ? (
-                <p className="section-hint">You haven't added any crop yet. Add what you have planted below and we'll track its stage, harvest date and the fertilizer it needs.</p>
-              ) : (
-                <div className="my-crop-grid">
-                  {profile.plantedCrops.map((c) => (
-                    <div key={c.id} className="my-crop-card">
-                      <div className="my-crop-top">
-                        <span className="my-crop-icon">{c.icon}</span>
-                        <div className="my-crop-title">
-                          <h3>{c.name}{c.variety && <small> · {c.variety}</small>}</h3>
-                          <p>{c.area} {c.areaUnit}{c.area === 1 ? '' : 's'} · planted {fmt(c.plantedDate)} ({c.daysSincePlanting} days ago)</p>
-                        </div>
-                        <button className="crop-delete" title="Remove crop" onClick={() => removeCrop(c)}>✕</button>
-                      </div>
-                      <div className="progress-bar"><div className="progress-fill" style={{ width: `${c.progress}%` }} /></div>
-                      <p className="my-crop-stage"><strong>{c.stageLabel}</strong> · {c.progress}% · harvest ≈ {fmt(c.expectedHarvest)} ({c.daysToHarvest} days)</p>
-
-                      <div className="fert-now">
-                        {c.fertilizerNow.length > 0 ? (
-                          <>
-                            <strong>🧪 Apply at this stage:</strong>
-                            <ul>{c.fertilizerNow.map((f) => <li key={f.name}>{f.name} — {f.quantity} <em>({f.timing})</em></li>)}</ul>
-                          </>
-                        ) : c.stageKey === 'harvest' ? (
-                          <span>✅ No fertilizer needed now — get ready for harvest.</span>
-                        ) : (
-                          <span>No fertilizer step is due at this stage.</span>
-                        )}
-                      </div>
-
-                      <div className="my-crop-actions">
-                        {c.fertilizerStage && (
-                          <Link to={`/fertilizer-advisory?crop=${encodeURIComponent(c.name)}&stage=${c.fertilizerStage}`}>
-                            Full fertilizer advice (with weather check) →
-                          </Link>
-                        )}
-                        {c.hasGuide && (
-                          <button className="link-small" onClick={() => openGuide(c.name)}>
-                            {guideCrop === c.name ? 'Hide crop guide' : '📖 Crop guide'}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+          {!!info.plantedCrops.length && (
+            <small>
+              {t(
+                'Stage and harvest estimates depend on sowing date and typical duration where known. Check the variety locally.',
+                'अवस्था और कटाई का अनुमान बुवाई की तारीख और सामान्य अवधि से है। अपनी किस्म की पुष्टि करें।',
               )}
-              <p className="fine-print">Stage and harvest date are estimates from the planting date and the crop's typical duration — they vary by variety and weather.</p>
-
-              {guideCrop && (
-                <div className="dashboard-tabs">
-                  <h3 style={{ margin: '0 0 1rem' }}>📖 {guideCrop} guide</h3>
-                  <div className="tab-buttons">
-                    {[['overview', '📊 Growth Stages'], ['irrigation', '💧 Irrigation'], ['fertilizer', '🧪 Fertilizers'], ['pest', '🐛 Pest Control']].map(([k, label]) => (
-                      <button key={k} className={`tab-button ${activeTab === k ? 'active' : ''}`} onClick={() => setActiveTab(k)}>{label}</button>
-                    ))}
-                  </div>
-                  <div className="tab-content">
-                    {!guide && <p>Loading guide...</p>}
-                    {guide && activeTab === 'overview' && (
-                      <div className="timeline">
-                        {guide.stages.map((s, i) => (
-                          <div key={i} className="timeline-item">
-                            <div className="timeline-marker">⏳</div>
-                            <div className="timeline-content">
-                              <h4>{s.stage}</h4>
-                              <p className="stage-duration">Duration: {s.duration}</p>
-                              <p className="stage-description">{s.description}</p>
-                              <div className="stage-tasks"><h5>Key Tasks:</h5><ul>{s.tasks.map((t, j) => <li key={j}>{t}</li>)}</ul></div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    {guide && activeTab === 'irrigation' && (
-                      <div className="schedule-grid">
-                        {guide.irrigation.map((x, i) => (
-                          <div key={i} className="schedule-card">
-                            <div className="schedule-header"><span className="schedule-icon">💧</span><h4>{x.stage}</h4></div>
-                            <div className="schedule-details"><p><strong>Day:</strong> {x.days} after planting</p><p><strong>Purpose:</strong> {x.description}</p></div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    {guide && activeTab === 'fertilizer' && (
-                      <div className="schedule-grid">
-                        {guide.fertilizer.map((x, i) => (
-                          <div key={i} className="schedule-card">
-                            <div className="schedule-header"><span className="schedule-icon">🧪</span><h4>{x.stage}</h4></div>
-                            <div className="schedule-details">
-                              <p><strong>Day:</strong> {x.days} after planting</p><p><strong>Fertilizer:</strong> {x.fertilizer}</p>
-                              <p><strong>Quantity:</strong> {x.quantity}</p><p><strong>Note:</strong> {x.description}</p>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    {guide && activeTab === 'pest' && (
-                      <div className="pest-grid">
-                        {guide.pests.map((x, i) => (
-                          <div key={i} className="pest-card">
-                            <div className="pest-header"><span className="pest-icon">🐛</span><h4>{x.pest}</h4></div>
-                            <div className="pest-details">
-                              <p><strong>Critical Stage:</strong> {x.stage}</p><p><strong>Symptoms:</strong> {x.symptoms}</p>
-                              <p><strong>Treatment:</strong> {x.treatment}</p><p><strong>Prevention:</strong> {x.prevention}</p>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="crops-section">
-              <h2>➕ Add a Crop You Planted</h2>
-              <form className="add-crop-form" onSubmit={addCrop}>
-                <label>Crop
-                  <select value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required>
-                    <option value="">Select crop...</option>
-                    {profile.cropOptions.map((c) => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                </label>
-                <label>Variety (optional)
-                  <input value={form.variety} maxLength={60} onChange={(e) => setForm({ ...form, variety: e.target.value })} placeholder="e.g. HD-2967" />
-                </label>
-                <label>Land area
-                  <div className="area-row">
-                    <input type="number" min="0.1" step="0.1" value={form.area} onChange={(e) => setForm({ ...form, area: e.target.value })} placeholder="e.g. 2" required />
-                    <select value={form.areaUnit} onChange={(e) => setForm({ ...form, areaUnit: e.target.value })}>
-                      <option value="acre">acre</option><option value="hectare">hectare</option>
-                    </select>
-                  </div>
-                </label>
-                <label>Planting date
-                  <input type="date" min={minDate} max={isoDate(new Date())} value={form.plantedDate} onChange={(e) => setForm({ ...form, plantedDate: e.target.value })} required />
-                </label>
-                <button className="btn-add" disabled={adding}>{adding ? 'Adding...' : 'Add crop'}</button>
-              </form>
-              {formError && <p className="profile-error" style={{ marginTop: '0.75rem' }}>{formError}</p>}
-            </div>
-
-            <div className="crops-section">
-              <h2>🌱 Not Planted Yet</h2>
-              <p className="section-hint">These crops aren't on your farm yet. Check Crop Advisory to see which suit your soil, weather and month.</p>
-              <div className="not-planted-list">
-                {profile.notPlantedCrops.map((crop) => <span key={crop} className="not-planted-chip">{crop}</span>)}
-              </div>
-              <Link to="/crop-advisory" className="advisory-link">Get Crop Recommendations →</Link>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+            </small>
+          )}
+        </>
+      )}
+    </section>
   );
-};
-
-export default FarmerProfile;
+}
+FarmerProfile.propTypes = { diary: PropTypes.bool };

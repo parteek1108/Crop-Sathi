@@ -1,196 +1,69 @@
 import { useState } from 'react';
+import { useAuth } from '../context/useAuth';
 import { api } from '../api/client';
-import './Contact.css';
-
-const Contact = () => {
-  const [submitting, setSubmitting] = useState(false);
-
-  const handleSubmit = async (e) => {
+export default function Contact() {
+  const { t } = useAuth();
+  const [busy, wait] = useState(false),
+    [msg, show] = useState('');
+  async function submit(e) {
     e.preventDefault();
-    const form = e.target;
-    const payload = {
-      name: form.name.value,
-      phone: form.phone.value,
-      email: form.email.value,
-      location: form.location.value,
-      subject: form.subject.value,
-      message: form.message.value,
-    };
-
-    setSubmitting(true);
+    const form = e.currentTarget;
+    wait(true);
+    show('');
     try {
-      const res = await api.submitContact(payload);
-      alert(res.message || 'Thank you for your message! We will get back to you soon.');
+      await api.submitContact(Object.fromEntries(new FormData(form)));
+      show(t('Feedback saved. Thank you.', 'सुझाव सेव हो गया। धन्यवाद।'));
       form.reset();
     } catch {
-      alert('Could not send your message. Please make sure the backend server is running.');
+      show(t('Could not save. Check your input and try again.', 'सेव नहीं हुआ। जानकारी जाँचें।'));
     } finally {
-      setSubmitting(false);
+      wait(false);
     }
-  };
-
+  }
   return (
-    <div className="contact">
-      <div className="container">
-        <div className="page-header">
-          <h1 className="page-title">📞 Contact Crop-Sathi</h1>
-          <p className="page-description">
-            Get in touch with our team for support, suggestions, or partnership opportunities.
-            We're here to help you succeed in your agricultural journey.
-          </p>
-        </div>
-
-        <div className="contact-content">
-          <div className="contact-info-section">
-            <h2 className="section-title">Get in Touch</h2>
-            <div className="contact-cards">
-              <div className="contact-card">
-                <div className="contact-icon">📧</div>
-                <h3>Email Support</h3>
-                <p>support@cropsathi.com</p>
-                <p className="contact-detail">We respond within 24 hours</p>
-              </div>
-              
-              <div className="contact-card">
-                <div className="contact-icon">📞</div>
-                <h3>Phone Support</h3>
-                <p>+91-1800-CROP-HELP</p>
-                <p className="contact-detail">Available 24/7 for farmers</p>
-              </div>
-              
-              <div className="contact-card">
-                <div className="contact-icon">📍</div>
-                <h3>Office Address</h3>
-                <p>Agricultural Innovation Hub</p>
-                <p>New Delhi, India - 110001</p>
-              </div>
-              
-              <div className="contact-card">
-                <div className="contact-icon">💬</div>
-                <h3>WhatsApp Support</h3>
-                <p>+91-98765-43210</p>
-                <p className="contact-detail">Quick support for urgent queries</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="contact-form-section">
-            <h2 className="section-title">Send us a Message</h2>
-            <form className="contact-form" onSubmit={handleSubmit}>
-              <div className="form-row">
-                <div className="form-group">
-                  <label htmlFor="name">Full Name</label>
-                  <input
-                    type="text"
-                    id="name"
-                    name="name"
-                    required
-                    placeholder="Enter your full name"
-                  />
-                </div>
-                <div className="form-group">
-                  <label htmlFor="phone">Phone Number</label>
-                  <input
-                    type="tel"
-                    id="phone"
-                    name="phone"
-                    required
-                    placeholder="Enter your phone number"
-                  />
-                </div>
-              </div>
-              
-              <div className="form-row">
-                <div className="form-group">
-                  <label htmlFor="email">Email Address</label>
-                  <input
-                    type="email"
-                    id="email"
-                    name="email"
-                    required
-                    placeholder="Enter your email address"
-                  />
-                </div>
-                <div className="form-group">
-                  <label htmlFor="location">Location</label>
-                  <input
-                    type="text"
-                    id="location"
-                    name="location"
-                    placeholder="City, State"
-                  />
-                </div>
-              </div>
-              
-              <div className="form-group">
-                <label htmlFor="subject">Subject</label>
-                <select id="subject" name="subject" required>
-                  <option value="">Select subject</option>
-                  <option value="technical-support">Technical Support</option>
-                  <option value="crop-advisory">Crop Advisory Query</option>
-                  <option value="fertilizer-help">Fertilizer Guidance</option>
-                  <option value="weather-info">Weather Information</option>
-                  <option value="market-prices">Market Price Updates</option>
-                  <option value="partnership">Partnership Opportunity</option>
-                  <option value="feedback">Feedback & Suggestions</option>
-                  <option value="other">Other</option>
-                </select>
-              </div>
-              
-              <div className="form-group">
-                <label htmlFor="message">Message</label>
-                <textarea
-                  id="message"
-                  name="message"
-                  rows="6"
-                  required
-                  placeholder="Please describe your query or message in detail..."
-                ></textarea>
-              </div>
-              
-              <button type="submit" className="submit-btn" disabled={submitting}>
-                {submitting ? 'Sending...' : 'Send Message 📧'}
-              </button>
-            </form>
-          </div>
-        </div>
-
-        <div className="faq-section">
-          <h2 className="section-title">Frequently Asked Questions</h2>
-          <div className="faq-grid">
-            <div className="faq-item">
-              <h3>❓ How accurate are the crop recommendations?</h3>
-              <p>
-                Our recommendations are based on extensive agricultural research and data analysis.
-                While we strive for accuracy, we recommend consulting with local agricultural experts.
-              </p>
-            </div>
-            <div className="faq-item">
-              <h3>❓ Are the market prices updated in real-time?</h3>
-              <p>
-                Market prices are updated daily from verified mandi sources across India.
-                Prices may vary throughout the day based on market conditions.
-              </p>
-            </div>
-            <div className="faq-item">
-              <h3>❓ Is Crop-Sathi free to use?</h3>
-              <p>
-                Yes, Crop-Sathi is completely free for all farmers. Our mission is to democratize
-                access to agricultural information and support farming communities.
-              </p>
-            </div>
-            <div className="faq-item">
-              <h3>❓ How can I get personalized farming advice?</h3>
-              <p>
-                Contact our agricultural experts through the provided channels. We offer personalized
-                consultation based on your specific location, soil type, and farming conditions.
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+    <section className="stack narrow">
+      <h1>{t('Help & feedback', 'मदद और सुझाव')}</h1>
+      <details className="card">
+        <summary>{t('How fresh are the prices?', 'भाव कितने नए हैं?')}</summary>
+        <p>
+          {t(
+            'AGMARKNET publishes daily reports. Check the date on each card. Public copies and saved results can be older.',
+            'हर मंडी की रिपोर्ट की तारीख देखें। सार्वजनिक प्रति या सेव किए हुए भाव पुराने हो सकते हैं।',
+          )}
+        </p>
+      </details>
+      <details className="card">
+        <summary>{t('How do I change my location?', 'जगह कैसे बदलें?')}</summary>
+        <p>
+          {t(
+            'Tap your town on Home to check a different place in this tab. Change your saved location in My farm.',
+            'होम पर शहर चुनकर इस टैब की जगह बदलें। सेव की गई जगह मेरा खेत में बदलें।',
+          )}
+        </p>
+      </details>
+      <form className="card stack" onSubmit={submit}>
+        <h2>{t('Send feedback', 'सुझाव दें')}</h2>
+        <p>
+          {t(
+            'Saved on this server. Never include passwords or SMS codes.',
+            'सुझाव इस सर्वर पर सेव होगा। पासवर्ड या OTP न लिखें।',
+          )}
+        </p>
+        <label>
+          {t('Name', 'नाम')}
+          <input required name="name" maxLength={60} />
+        </label>
+        <label>
+          {t('Topic', 'विषय')}
+          <input required name="subject" maxLength={100} />
+        </label>
+        <label>
+          {t('Message', 'संदेश')}
+          <textarea required name="message" maxLength={1500} />
+        </label>
+        <button disabled={busy}>{t('Save feedback', 'सुझाव सेव करें')}</button>
+        {msg && <span role="status">{msg}</span>}
+      </form>
+    </section>
   );
-};
-
-export default Contact;
+}

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { api } from '../api/client';
-import './Messages.css';
 
 const Messages = () => {
   const [key, setKey] = useState('');
@@ -37,7 +36,9 @@ const Messages = () => {
               placeholder="Enter admin key"
               required
             />
-            <button type="submit" disabled={loading}>{loading ? 'Loading...' : 'View Messages'}</button>
+            <button type="submit" disabled={loading}>
+              {loading ? 'Loading...' : 'View Messages'}
+            </button>
             {error && <p className="messages-error">{error}</p>}
           </form>
         ) : messages.length === 0 ? (
@@ -52,7 +53,7 @@ const Messages = () => {
                 </div>
                 <p className="message-body">{m.message}</p>
                 <p className="message-meta">
-                  {m.name} &middot; {m.phone} &middot; {m.email}{m.location ? ` · ${m.location}` : ''}
+                  {[m.name, m.phone, m.email, m.location].filter(Boolean).join(' · ')}
                 </p>
               </div>
             ))}

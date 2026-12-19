@@ -1,31 +1,84 @@
-const DEFAULT = { latitude: 28.6139, longitude: 77.209 };
-
+import towns from '../data/towns.json' with { type: 'json' };
+const local = Object.entries(towns).flatMap(([state, places]) =>
+  places.map(([name, district, latitude, longitude]) => ({
+    resolvedLocation: [...new Set([name, district, state].filter(Boolean))].join(', '),
+    state,
+    district,
+    latitude,
+    longitude,
+    geocoded: true,
+  })),
+);
+const hindi = {
+  जींद: 'jind',
+  जीन्द: 'jind',
+  हरियाणा: 'haryana',
+  करनाल: 'karnal',
+  रोहतक: 'rohtak',
+  हिसार: 'hisar',
+  रादौर: 'radaur',
+  पानीपत: 'panipat',
+  अंबाला: 'ambala',
+  सोनीपत: 'sonipat',
+  नरवाना: 'narwana',
+};
+const normalize = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+export async function findPlaces(input) {
+  const [query, ...parts] = String(input)
+    .split(',')
+    .map((s) => (Object.hasOwn(hindi, s.trim()) ? hindi[s.trim()] : s.trim()));
+  if (query.length < 2 || input.length > 100) return [];
+  const exact = local.filter(
+    (p) =>
+      normalize(query) === normalize(p.resolvedLocation.split(',')[0]) &&
+      parts.every((q) => normalize(p.resolvedLocation + ' India').includes(normalize(q))),
+  );
+  if (exact.length) return exact;
+  const params = new URLSearchParams({
+    name: query,
+    count: 30,
+    language: 'en',
+    format: 'json',
+    countryCode: 'IN',
+  });
+  const response = await fetch('https://geocoding-api.open-meteo.com/v1/search?' + params, {
+    signal: AbortSignal.timeout(5500),
+  });
+  if (!response.ok) throw Error('Geocoding unavailable');
+  const json = await response.json();
+  return (json.results || [])
+    .filter(
+      (r) =>
+        r.country_code === 'IN' &&
+        parts.every((part) =>
+          normalize([r.admin2, r.admin1, 'India'].join(' ')).includes(normalize(part)),
+        ),
+    )
+    .map((r) => ({
+      latitude: r.latitude,
+      longitude: r.longitude,
+      geocoded: true,
+      state: r.admin1 || '',
+      district: r.admin2 || '',
+      resolvedLocation: [r.name, r.admin2, r.admin1].filter(Boolean).join(', '),
+    }));
+}
 export async function geocodeLocation(input) {
-  const parts = String(input).split(',').map((s) => s.trim()).filter(Boolean);
-  const query = parts[0] || String(input);
-  const hint = (parts[1] || '').toLowerCase();
-
   try {
-    const url =
-      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}` +
-      `&count=10&language=en&format=json&countryCode=IN`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
-    if (res.ok) {
-      const json = await res.json();
-      const list = json.results || [];
-      const match = (hint && list.find((r) => (r.admin1 || '').toLowerCase().includes(hint))) || list[0];
-      if (match) {
-        return {
-          latitude: match.latitude,
-          longitude: match.longitude,
-          resolvedLocation: [match.name, match.admin1, match.country].filter(Boolean).join(', '),
-          state: match.admin1 || '',
-          geocoded: true,
-        };
-      }
-    }
-  } catch (err) {
-    console.error('Geocoding failed, using default coordinates:', err.message);
+    const places = await findPlaces(input);
+    if (places.length === 1) return places[0];
+    const exact = places.filter(
+      (p) => normalize(p.resolvedLocation.split(',')[0]) === normalize(input.split(',')[0]),
+    );
+    if (exact.length === 1) return exact[0];
+  } catch {
+    /* Unresolved profiles can still log in and edit their location. */
   }
-  return { ...DEFAULT, resolvedLocation: String(input), state: '', geocoded: false };
+  return {
+    latitude: null,
+    longitude: null,
+    resolvedLocation: String(input),
+    state: '',
+    geocoded: false,
+  };
 }

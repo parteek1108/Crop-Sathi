@@ -1,0 +1,44 @@
+CROP SATHI   |   Windows par pehli baar
+
+1. ZIP ko poora extract karo. Naya folder use karo aur purani copy sambhal ke rakho.
+   Node.js 24 LTS ya newer chahiye. Internet on rakho. https://nodejs.org/
+
+2. Atlas mein apna project kholo. Agar password kabhi share hua hai to pehle badlo.
+   Security > Database & Network Access > Database Users > Edit > Edit Password
+   "crop_sathi" database par readWrite role do aur user update karo.
+   IP Access List > Add IP Address > Add My Current IP Address > Confirm
+   Usi Wi-Fi ya hotspot par karo jahan app chalani hai. Entry Active hone do.
+   Cluster > Connect > Drivers > Node.js se URI copy karo.
+
+3. Start-Crop-Sathi.cmd double-click karo. Pehli installation mein thoda time lagega.
+   Setup tab na khule to terminal ka private URL isi laptop ke browser mein kholo.
+
+4. Teeno sections mein Check and save dabao.
+   MongoDB   | URI mein <db_password> hai to doosri field mein naya password dalo.
+                Full URI mein password pehle se encoded hai to doosri field khaali rakho.
+   Mandi     | data.gov.in API key paste karo. Pura URL mat dalo.
+   Twilio    | Verify Service SID (VA...) aur sahi credential pair chuno.
+                Client Secret ke saath USI OAuth app ka Client ID chahiye.
+                API Key Secret ke saath SK wala SID chahiye.
+                Auth Token ke saath AC wala Account SID chahiye.
+                Trial mein apna verified number aur India SMS permissions check karo.
+   Private URL, password, key aur OTP kisi ko mat bhejo. Setup SMS nahi bhejta.
+
+5. Launch Crop Sathi dabao. Terminal khula rakho. Purane accounts ke liye neeche dekho.
+   Signup par apna number use karo. Consent dekar Send SMS code dabao.
+   SMS ka charge lag sakta hai. Code app mein enter karo. Login automatic hai.
+   Apne device par Keep me signed in for 30 days tick rakho. Shared PC par logout karo.
+
+6. Stop karne ke liye Ctrl+C. Agli baar Start-Crop-Sathi.cmd kholo.
+   Keys badalne ke liye app band karke Setup-Crop-Sathi.cmd kholo.
+   Connection check ke liye project folder mein terminal khol kar npm run doctor chalao.
+   Agar PowerShell npm.ps1 block kare to npm.cmd run doctor use karo.
+
+Pehle se account hai?
+Purane version ke server/storage/db.json ka backup lo. Agar file hai, setup ke baad
+naya signup karne se PEHLE nayi copy mein server/storage folder bana kar db.json rakho.
+Project folder se npm.cmd run import:legacy chalao. Purane password se ek baar login
+karo. Phone ko My farm mein verify karo. Database mein pehle se maujood number
+overwrite nahi hoga. Import ke baad db.json project se hata kar private backup rakho.
+
+README.md mein detailed setup aur troubleshooting hai.

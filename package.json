@@ -1,34 +1,51 @@
 {
-  "name": "vite-react-starter",
+  "name": "crop-sathi",
   "private": true,
-  "version": "0.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node build-worker.js",
     "lint": "eslint .",
     "preview": "vite preview",
     "server": "npm --prefix server run dev",
     "install:server": "npm --prefix server install",
-    "start": "concurrently -n FRONTEND,BACKEND -c blue,green \"npm run dev\" \"npm run server\"",
-    "postinstall": "npm --prefix server install"
+    "start": "npm run build && node start.js",
+    "postinstall": "npm --prefix server ci --no-audit --no-fund",
+    "test": "node --test --test-concurrency=1 tests/*.test.js",
+    "serve": "node server/index.js",
+    "key": "node server/configure.js",
+    "sms": "node server/configure.js",
+    "doctor": "node server/doctor.js",
+    "test:browser": "npm run build && node tests/setup-browser.js && node tests/browser.js",
+    "setup": "node server/configure.js",
+    "import:legacy": "node server/import.js"
   },
   "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource-variable/noto-sans-devanagari": "^5.3.2",
+    "lucide-react": "^0.552.0",
+    "prop-types": "^15.8.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^7.9.1"
+    "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
     "@eslint/js": "^9.9.1",
     "@types/react": "^18.3.5",
     "@types/react-dom": "^18.3.0",
-    "@vitejs/plugin-react": "^4.3.1",
-    "concurrently": "^9.1.0",
+    "@vitejs/plugin-react": "^5.2.0",
     "eslint": "^9.9.1",
     "eslint-plugin-react": "^7.35.0",
     "eslint-plugin-react-hooks": "^5.1.0-rc.0",
     "eslint-plugin-react-refresh": "^0.4.11",
     "globals": "^15.9.0",
-    "vite": "^5.4.2"
+    "mongodb-memory-server-core": "^12.1.0",
+    "playwright-core": "^1.56.1",
+    "prettier": "^3.10.3",
+    "vite": "^7.3.8"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }

@@ -1,39 +1,3 @@
-export const farmerCrops = [
-  {
-    id: 1,
-    name: 'Wheat',
-    variety: 'HD-2967',
-    plantedDate: '2024-11-15',
-    expectedHarvest: '2025-04-15',
-    area: '2.5 hectares',
-    currentStage: 'Tillering',
-    progress: 35,
-    image: 'https://images.pexels.com/photos/326082/pexels-photo-326082.jpeg?auto=compress&cs=tinysrgb&w=400',
-    nextAction: 'Apply Urea fertilizer',
-    nextActionDate: '2025-01-25',
-    healthStatus: 'Good',
-    expectedYield: '40-45 quintals/hectare',
-    totalInvestment: '₹45,000',
-    expectedRevenue: '₹1,12,500'
-  },
-  {
-    id: 2,
-    name: 'Maize',
-    variety: 'NK-6240',
-    plantedDate: '2024-06-20',
-    expectedHarvest: '2024-10-20',
-    area: '1.8 hectares',
-    currentStage: 'Harvested',
-    progress: 100,
-    image: 'https://images.pexels.com/photos/547263/pexels-photo-547263.jpeg?auto=compress&cs=tinysrgb&w=400',
-    nextAction: 'Field preparation for next crop',
-    nextActionDate: '2024-11-01',
-    healthStatus: 'Completed',
-    expectedYield: '50-60 quintals/hectare',
-    totalInvestment: '₹38,000',
-    expectedRevenue: '₹95,000'
-  }
-];
 
 export const cropStages = {
   'Wheat': [
@@ -345,14 +309,12 @@ export const pestManagement = {
       pest: 'Aphids',
       stage: 'Tillering to Flowering',
       symptoms: 'Yellowing of leaves, sticky honeydew',
-      treatment: 'Spray Imidacloprid 17.8% SL @ 0.3ml/liter',
       prevention: 'Monitor regularly, avoid over-fertilization'
     },
     {
       pest: 'Rust (Yellow/Brown)',
       stage: 'Stem Elongation to Grain Filling',
       symptoms: 'Yellow/brown pustules on leaves',
-      treatment: 'Spray Propiconazole 25% EC @ 1ml/liter',
       prevention: 'Use resistant varieties, proper spacing'
     }
   ],
@@ -361,14 +323,12 @@ export const pestManagement = {
       pest: 'Fall Armyworm',
       stage: 'Vegetative Growth',
       symptoms: 'Holes in leaves, frass in whorl',
-      treatment: 'Spray Spinetoram 11.7% SC @ 0.4ml/liter',
       prevention: 'Early detection, pheromone traps'
     },
     {
       pest: 'Stem Borer',
       stage: 'Vegetative to Reproductive',
       symptoms: 'Dead heart, holes in stem',
-      treatment: 'Apply Carbofuran 3% CG @ 33kg/hectare',
       prevention: 'Destroy crop residues, use resistant varieties'
     }
   ]

@@ -1,19 +1,18 @@
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import fs from 'node:fs';
+import { parseEnv } from 'node:util';
+import { homedir } from 'node:os';
+import { resolve, join } from 'node:path';
 
-const file = path.join(path.dirname(fileURLToPath(import.meta.url)), '.env');
-
-if (fs.existsSync(file)) {
-  const text = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
-  for (const line of text.split(/\r?\n/)) {
-    if (!line.trim() || line.trim().startsWith('#')) continue;
-    const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
-    if (!m) continue;
-    let value = m[2];
-    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
-      value = value.slice(1, -1);
-    }
-    if (process.env[m[1]] === undefined) process.env[m[1]] = value;
-  }
+const isolated = process.env.CROP_SATHI_TEST_ENV === 'yes' || process.env.NODE_ENV === 'test';
+const fromFile = (path) =>
+  !isolated && fs.existsSync(path) ? parseEnv(fs.readFileSync(path, 'utf8')) : {};
+const config = fromFile(new URL('.env', import.meta.url));
+const dir = resolve(
+  process.env.CROP_SATHI_DATA_DIR || config.CROP_SATHI_DATA_DIR || join(homedir(), '.crop-sathi'),
+);
+export const settingsPath = join(dir, 'services.env');
+const saved = fromFile(settingsPath);
+export const shellKeys = new Set(Object.keys(process.env));
+for (const [k, v] of Object.entries({ ...config, ...saved })) {
+  if (!shellKeys.has(k)) process.env[k] = v;
 }

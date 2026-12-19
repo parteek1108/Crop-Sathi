@@ -1,311 +1,195 @@
+import { hindi } from '../lib/hindi';
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
-import { useAuth } from '../context/AuthContext';
-import './FertilizerAdvisory.css';
+import { useAuth } from '../context/useAuth';
+import { Picker } from '../components/Shared';
+import { cropName } from '../lib/display';
 
-const FertilizerAdvisory = () => {
-  const [params] = useSearchParams();
-  const { farmer, isLoggedIn } = useAuth();
-  const [area, setArea] = useState('');
-  const [unit, setUnit] = useState('acre');
-  const [timing, setTiming] = useState(null);
-  const [cropsList, setCropsList] = useState([]);
-  const [stages, setStages] = useState([]);
-  const [selectedCrop, setSelectedCrop] = useState(params.get('crop') || '');
-  const [selectedStage, setSelectedStage] = useState(params.get('stage') || '');
-  const [fertilizers, setFertilizers] = useState([]);
-  const [showResults, setShowResults] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
-
+const stages = {
+  sowing: ['Sowing', 'बुवाई'],
+  vegetative: ['Growth', 'बढ़त'],
+  flowering: ['Flowering / fruiting', 'फूल या फल'],
+  maintenance: ['Maintenance', 'देखभाल'],
+};
+export default function FertilizerAdvisory() {
+  const { place, t, hi } = useAuth();
+  const [query] = useSearchParams();
+  const [crops, list] = useState([]);
+  const [crop, select] = useState(query.get('crop') || 'Wheat');
+  const [stage, setStage] = useState(query.get('stage') || '');
+  const [area, size] = useState(query.get('area') || ''),
+    [unit, setUnit] = useState(query.get('unit') === 'hectare' ? 'hectare' : 'acre');
+  const [result, show] = useState(null),
+    [busy, wait] = useState(false),
+    [error, fail] = useState(false),
+    [retry, again] = useState(0);
   useEffect(() => {
-    Promise.all([api.getFertilizerCrops(), api.getFertilizerStages()])
-      .then(([cropsRes, stagesRes]) => {
-        setCropsList(cropsRes.data);
-        setStages(stagesRes.data);
-        if (params.get('crop') && params.get('stage')) fetchAdvice(params.get('crop'), params.get('stage'));
-      })
-      .catch(() => setError('Could not reach the backend server. Please make sure it is running.'))
-      .finally(() => setLoading(false));
-  }, []);
-
-  const fetchAdvice = async (crop, stage) => {
-    setSubmitting(true);
-    setError('');
+    api
+      .getFertilizerCrops()
+      .then((r) => list(r.data))
+      .catch(() => fail(true));
+  }, [retry]);
+  const key = [crop, stage, area, unit, place.latitude, place.longitude].join('/');
+  const data = result?.key === key ? result : null;
+  async function run(e) {
+    e.preventDefault();
+    wait(true);
+    fail(false);
+    show(null);
     try {
-      const opts = {};
-      if (area && Number(area) > 0) Object.assign(opts, { area, unit });
-      if (isLoggedIn) {
-        Object.assign(opts, { lat: farmer.latitude, lon: farmer.longitude, location: farmer.resolvedLocation || farmer.location });
-      }
-      const res = await api.getFertilizerRecommendations(crop, stage, opts);
-      setFertilizers(res.data);
-      setTiming(res.timing);
-      setShowResults(true);
+      const r = await api.getFertilizerRecommendations(crop, stage, {
+        area,
+        unit,
+        lat: place.latitude,
+        lon: place.longitude,
+      });
+      show({ ...r, key });
     } catch {
-      setError('Failed to fetch fertilizer recommendations from the server.');
+      fail(true);
     } finally {
-      setSubmitting(false);
+      wait(false);
     }
-  };
-
-  const handleGetFertilizers = () => {
-    if (!cropsList.includes(selectedCrop)) {
-      setError('Crop not found. Please pick a crop from the list.');
-      return;
-    }
-    if (selectedStage) fetchAdvice(selectedCrop, selectedStage);
-  };
-
-  const handleReset = () => {
-    setSelectedCrop('');
-    setSelectedStage('');
-    setFertilizers([]);
-    setShowResults(false);
-    setTiming(null);
-    setArea('');
-    setError('');
-  };
-
-  const getFertilizerIcon = (type) => {
-    switch (type.toLowerCase()) {
-      case 'balanced fertilizer':
-      case 'complex fertilizer':
-        return '⚖️';
-      case 'nitrogen fertilizer':
-        return '🧪';
-      case 'phosphorus fertilizer':
-        return '🔬';
-      case 'potassium fertilizer':
-        return '💊';
-      case 'micronutrient':
-        return '🌿';
-      case 'bio-fertilizer':
-        return '🦠';
-      case 'organic fertilizer':
-        return '🌱';
-      case 'calcium fertilizer':
-        return '🦴';
-      case 'water soluble fertilizer':
-        return '💧';
-      case 'starter fertilizer':
-        return '🌱';
-      default:
-        return '🧪';
-    }
-  };
-
+  }
+  const status = data?.timing?.status;
   return (
-    <div className="fertilizer-advisory">
-      <div className="container">
-        <div className="page-header">
-          <h1 className="page-title">🧪 Fertilizer Recommendation System</h1>
-          <p className="page-description">
-            Get expert fertilizer recommendations for your crops. Our comprehensive advisory system
-            provides detailed guidance on fertilizer types, quantities, timing, and application methods
-            to maximize your crop yield and soil health.
-          </p>
-        </div>
-
-        <div className="advisory-form">
-          <div className="form-section">
-            <h2 className="section-title">Select Your Crop</h2>
-            
-            {error && (
-              <p style={{ color: '#c0392b', fontWeight: 600, marginBottom: '1rem' }}>{error}</p>
-            )}
-
-            <div className="form-group-center">
-              <label htmlFor="crop-selection" className="form-label">
-                🌾 Choose Your Crop
-              </label>
-              <input
-                id="crop-selection"
-                className="form-select"
-                list="crop-options"
-                value={selectedCrop}
-                onChange={(e) => {
-                  const typed = e.target.value;
-                  const match = cropsList.find((c) => c.toLowerCase() === typed.trim().toLowerCase());
-                  setSelectedCrop(match || typed);
-                }}
-                placeholder={loading ? 'Loading crops...' : 'Search or select a crop...'}
-                disabled={loading}
-                autoComplete="off"
-              />
-              <datalist id="crop-options">
-                {cropsList.map((crop) => (
-                  <option key={crop} value={crop} />
-                ))}
-              </datalist>
-              <p className="form-help">Type to search, or pick from the list</p>
-            </div>
-
-            <div className="form-group-center">
-              <label htmlFor="stage-selection" className="form-label">
-                🌱 Current Crop Stage
-              </label>
+    <section className="stack">
+      <div className="row">
+        <h1>{t('Fertilizer guide', 'खाद की मात्रा')}</h1>
+        <Picker />
+      </div>
+      <form className="card" onSubmit={run}>
+        <fieldset className="stack" disabled={busy}>
+          <div className="grid two">
+            <label>
+              {t('Crop', 'फ़सल')}
               <select
-                id="stage-selection"
-                className="form-select"
-                value={selectedStage}
-                onChange={(e) => setSelectedStage(e.target.value)}
-                disabled={loading}
+                required
+                value={crops.includes(crop) ? crop : ''}
+                onChange={(e) => {
+                  select(e.target.value);
+                  setStage('');
+                }}
               >
-                <option value="">{loading ? 'Loading stages...' : 'Select current stage...'}</option>
-                {stages.map((stage) => (
-                  <option key={stage.value} value={stage.value}>
-                    {stage.label}
+                <option value="" disabled>
+                  {t('Choose a crop', 'फ़सल चुनें')}
+                </option>
+                {crops.map((c) => (
+                  <option value={c} key={c}>
+                    {cropName(c, hi)}
                   </option>
                 ))}
               </select>
-              <p className="form-help">Is it just planted, growing, flowering, or being maintained?</p>
-            </div>
-
-            <div className="form-group-center">
-              <label htmlFor="area-input" className="form-label">📏 Your Land Area (optional)</label>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <input id="area-input" type="number" min="0.1" step="0.1" className="form-select" style={{ flex: 1 }}
-                  value={area} onChange={(e) => setArea(e.target.value)} placeholder="e.g. 2" />
-                <select className="form-select" style={{ width: '8rem' }} value={unit} onChange={(e) => setUnit(e.target.value)}>
-                  <option value="acre">acre</option>
-                  <option value="hectare">hectare</option>
-                </select>
-              </div>
-              <p className="form-help">
-                {isLoggedIn
-                  ? `Enter your area to get the total quantity. We also check the live weather for ${farmer.resolvedLocation || farmer.location}.`
-                  : 'Enter your area to get the total quantity. Login to also get a live weather check for your location.'}
-              </p>
-            </div>
-
-            <div className="form-actions">
-              <button
-                onClick={handleGetFertilizers}
-                disabled={!selectedCrop || !selectedStage || submitting}
-                className="btn btn-primary"
-              >
-                {submitting ? 'Fetching...' : 'Get Fertilizer Recommendations'}
-              </button>
-              <button onClick={handleReset} className="btn btn-secondary">
-                Reset Selection
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {showResults && (
-          <div className="results-section">
-            {fertilizers.length === 0 && (
-              <p style={{ padding: '1rem 0' }}>
-                No fertilizer step is specifically tagged for this stage — check another stage,
-                or the crop may not need an application right now.
-              </p>
-            )}
-            {timing && (
-              <div className={`timing-banner ${timing.status}`}>
-                <strong>
-                  {timing.status === 'wait' ? '⛔ Better to wait' : timing.status === 'caution' ? '⚠️ Apply with care' : timing.status === 'ok' ? '✅ Good time to apply' : 'ℹ️ Weather check'}
-                </strong>
-                <p>{timing.message}</p>
-                {timing.outlook?.length > 0 && (
-                  <div className="timing-outlook">
-                    {timing.outlook.map((d) => (
-                      <span key={d.day}>{d.icon} {d.day}: {d.precipitation}% rain, {d.windSpeed} km/h</span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-            <h2 className="section-title">Fertilizer Recommendations for {selectedCrop}</h2>
-            
-            {fertilizers.length > 0 ? (
-              <div className="fertilizers-grid">
-                {fertilizers.map((fertilizer) => (
-                  <div key={fertilizer.id} className="fertilizer-card">
-                    <div className="fertilizer-header">
-                      <div className="fertilizer-icon">
-                        {getFertilizerIcon(fertilizer.type)}
-                      </div>
-                      <div className="fertilizer-title">
-                        <h3 className="fertilizer-name">{fertilizer.name}</h3>
-                        <span className="fertilizer-type">{fertilizer.type}</span>
-                      </div>
-                    </div>
-                    
-                    <div className="fertilizer-details">
-                      <div className="detail-row">
-                        <div className="detail-item">
-                          <span className="detail-icon">📋</span>
-                          <div>
-                            <span className="detail-label">Application Method:</span>
-                            <span className="detail-value">{fertilizer.application}</span>
-                          </div>
-                        </div>
-                      </div>
-                      
-                      <div className="detail-row">
-                        <div className="detail-item">
-                          <span className="detail-icon">⚖️</span>
-                          <div>
-                            <span className="detail-label">Quantity:</span>
-                            <span className="detail-value">
-                              {fertilizer.quantity}
-                              {fertilizer.totalKg != null && <strong> → about {fertilizer.totalKg} kg for your field</strong>}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                      
-                      <div className="detail-row">
-                        <div className="detail-item">
-                          <span className="detail-icon">📅</span>
-                          <div>
-                            <span className="detail-label">Timing:</span>
-                            <span className="detail-value">{fertilizer.timing}</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                    
-                    <div className="fertilizer-benefits">
-                      <h4 className="benefits-title">💪 Key Benefits:</h4>
-                      <p className="benefits-text">{fertilizer.benefits}</p>
-                    </div>
-                  </div>
+            </label>
+            <label>
+              {t('Growth stage', 'फ़सल की अवस्था')}
+              <select value={stage} onChange={(e) => setStage(e.target.value)}>
+                <option value="">{t('All stages', 'सभी अवस्थाएँ')}</option>
+                {Object.entries(stages).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v[+hi]}
+                  </option>
                 ))}
-              </div>
-            ) : (
-              <div className="no-results">
-                <div className="no-results-icon">🧪</div>
-                <h3>No fertilizer recommendations found</h3>
-                <p>
-                  We don't have specific fertilizer recommendations for this crop yet.
-                  Please try selecting a different crop or contact our agricultural experts for personalized advice.
-                </p>
-              </div>
+              </select>
+            </label>
+            <label>
+              {t('Field area', 'खेत का क्षेत्रफल')}
+              <input
+                type="number"
+                required
+                min=".01"
+                max="10000"
+                step=".01"
+                placeholder="2"
+                value={area}
+                onChange={(e) => size(e.target.value)}
+              />
+            </label>
+            <label>
+              {t('Unit', 'इकाई')}
+              <select value={unit} onChange={(e) => setUnit(e.target.value)}>
+                <option value="acre">{t('Acre', 'एकड़')}</option>
+                <option value="hectare">{t('Hectare', 'हेक्टेयर')}</option>
+              </select>
+            </label>
+          </div>
+          <small>
+            {t(
+              'These are general reference rates. Confirm the dose, timing and soil test with a local agricultural expert.',
+              'ये सामान्य दरें हैं। मात्रा, समय और मिट्टी की जाँच की पुष्टि स्थानीय कृषि विशेषज्ञ से करें।',
             )}
+          </small>
+          <div>
+            <button disabled={!crops.length}>
+              {busy ? t('Checking…', 'जाँच रहे हैं…') : t('Calculate quantity', 'मात्रा निकालें')}
+            </button>
           </div>
-        )}
-
-        <div className="info-section">
-          <div className="info-card">
-            <h3>🌱 Important Notes</h3>
-            <ul>
-              <li>Always test your soil before applying fertilizers</li>
-              <li>Follow recommended dosages to avoid over-fertilization</li>
-              <li>Consider weather conditions before application</li>
-              <li>Doses here are general reference values - confirm with a soil test or your local Krishi Vigyan Kendra (KVK)</li>
-              <li>Maintain proper storage conditions for fertilizers</li>
-              <li>Apply fertilizers at the right growth stage of crops</li>
-            </ul>
-          </div>
+        </fieldset>
+      </form>
+      {error && (
+        <div role="alert" className="row">
+          {t('Unable to load the guide.', 'जानकारी नहीं मिली।')}
+          <button
+            onClick={() => {
+              fail(false);
+              again(retry + 1);
+            }}
+          >
+            {t('Retry', 'फिर देखें')}
+          </button>
         </div>
-      </div>
-    </div>
+      )}
+      {data && (
+        <>
+          <div className="note">
+            {status === 'unknown'
+              ? t('Weather check unavailable.', 'मौसम की जानकारी उपलब्ध नहीं है।')
+              : status === 'ok'
+                ? t(
+                    'No high rain probability or strong wind flagged in the next two days. Check local conditions before use.',
+                    'अगले दो दिन तेज़ हवा या बारिश की अधिक संभावना नहीं दिखी। पहले खेत की स्थिति देखें।',
+                  )
+                : t(
+                    'Rain or strong wind possible. Check the forecast and field conditions before applying.',
+                    'बारिश या तेज़ हवा हो सकती है। पहले मौसम और खेत की स्थिति देखें।',
+                  )}
+          </div>
+          {!data.data.length && (
+            <p>
+              {t(
+                'No guide for this stage. Try all stages.',
+                'इस अवस्था की जानकारी नहीं है। सभी अवस्थाएँ चुनें।',
+              )}
+            </p>
+          )}
+          <div className="grid">
+            {data.data.map((f) => (
+              <article key={f.id} className="card stack">
+                <small>{stages[f.stage]?.[+hi]}</small>
+                <h3>{t(f.name, hindi(f.name))}</h3>
+                {f.totalKg !== null && (
+                  <h2>
+                    {f.totalKg} kg {t('total', 'कुल')}
+                  </h2>
+                )}
+                <span>{t(f.quantity, hindi(f.quantity))}</span>
+                <p>{t(f.timing, hindi(f.timing))}</p>
+                {/split/i.test(f.quantity) && (
+                  <strong>
+                    {t('Divide the total across applications.', 'कुल मात्रा को अलग-अलग बार में बाँटें।')}
+                  </strong>
+                )}
+                <details>
+                  <summary>{t('Application notes', 'अधिक जानकारी (अंग्रेज़ी)')}</summary>
+                  <p>
+                    {f.application} · {f.benefits}
+                  </p>
+                </details>
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+    </section>
   );
-};
-
-export default FertilizerAdvisory;
+}

@@ -1,4 +1,3 @@
-
 const WMO_MAP = {
   0: { condition: 'Clear Sky', icon: '☀️' },
   1: { condition: 'Mainly Clear', icon: '🌤️' },
@@ -37,26 +36,29 @@ export function describeWeatherCode(code) {
 export function buildFarmAdvice({ code, maxTemp, minTemp, precipitationProbability, windSpeed }) {
   if (precipitationProbability >= 70 || [65, 67, 82, 95, 96, 99].includes(code)) {
     return {
-      alert: 'Heavy Rain Warning',
-      recommendation: 'Avoid field operations, protect crops from waterlogging, and secure stored grain.',
+      alert: 'Rain likely',
+      recommendation:
+        'Avoid field operations, protect crops from waterlogging, and secure stored grain.',
     };
   }
   if (precipitationProbability >= 40 || [51, 53, 55, 61, 63, 80, 81].includes(code)) {
     return {
-      alert: 'Light Rain Expected',
+      alert: 'Possible rain',
       recommendation: 'Prepare drainage systems and delay pesticide/fertilizer spraying.',
     };
   }
   if (maxTemp >= 40) {
     return {
-      alert: 'Heat Wave Alert',
-      recommendation: 'Irrigate during early morning or evening; protect young crops from heat stress.',
+      alert: 'High daytime temperature',
+      recommendation:
+        'Irrigate during early morning or evening; protect young crops from heat stress.',
     };
   }
   if (minTemp <= 5) {
     return {
-      alert: 'Cold Wave Alert',
-      recommendation: 'Protect sensitive crops from frost using covers or light irrigation at night.',
+      alert: 'Low overnight temperature',
+      recommendation:
+        'Protect sensitive crops from frost using covers or light irrigation at night.',
     };
   }
   if (windSpeed >= 40) {
@@ -68,7 +70,7 @@ export function buildFarmAdvice({ code, maxTemp, minTemp, precipitationProbabili
   if (code <= 3) {
     return {
       alert: null,
-      recommendation: 'Good conditions for fieldwork, harvesting, and applying fertilizers.',
+      recommendation: 'Check local conditions before scheduling fieldwork.',
     };
   }
   return {

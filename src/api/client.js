@@ -1,47 +1,25 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || '';
-
-export const TOKEN_KEY = 'crop-sathi-token';
-export const getToken = () => {
-  try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
-};
-export const setToken = (token) => {
-  try {
-    if (token) localStorage.setItem(TOKEN_KEY, token);
-    else localStorage.removeItem(TOKEN_KEY);
-  } catch { /* storage unavailable */ }
-};
-
-async function request(path, options = {}, tokenOverride) {
-  const token = tokenOverride || getToken();
-  const res = await fetch(`${API_BASE_URL}/api${path}`, {
+async function request(path, options = {}) {
+  const res = await fetch('/api' + path, {
+    credentials: 'same-origin',
+    cache: 'no-store',
+    signal: AbortSignal.timeout(40000),
     ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(options.headers || {}),
-    },
+    headers: { 'Content-Type': 'application/json', ...options.headers },
   });
-
   const json = await res.json().catch(() => null);
-
-  if (!res.ok) {
-    if (res.status === 401 && !tokenOverride && token) window.dispatchEvent(new Event('auth-expired'));
-    const err = new Error(json?.message || `Request failed with status ${res.status}`);
+  if (!res.ok || !json) {
+    if (res.status === 401 && !path.startsWith('/auth/'))
+      window.dispatchEvent(new Event('auth-expired'));
+    const err = new Error(json?.message || 'The server could not complete this request.');
     err.status = res.status;
     throw err;
   }
   return json;
 }
-
-const post = (path, body, token) =>
-  request(path, { method: 'POST', body: JSON.stringify(body) }, token);
-
+const post = (path, body) => request(path, { method: 'POST', body: JSON.stringify(body) });
 export const api = {
-  getSoilTypes: () => request('/crop-advisory/soil-types'),
-  getWeatherConditions: () => request('/crop-advisory/weather-conditions'),
-  getMonths: () => request('/crop-advisory/months'),
-  getCropRecommendations: (soilType, weatherCondition, month) =>
-    post('/crop-advisory/recommend', { soilType, weatherCondition, month }),
+  places: (location) => post('/crop-advisory/places', { location }),
+  recommend: (input) => post('/crop-advisory/recommend', input),
 
   getFertilizerCrops: () => request('/fertilizers/crops'),
   getFertilizerStages: () => request('/fertilizers/stages'),
@@ -50,23 +28,34 @@ export const api = {
     return request(`/fertilizers/${encodeURIComponent(crop)}?${q}`);
   },
 
+  marketOptions: () => request('/market-prices/options'),
   getMarketPrices: (params = {}) => request(`/market-prices?${new URLSearchParams(params)}`),
-  getPriceHistory: (crop) => request(`/market-prices/history/${encodeURIComponent(crop)}`),
 
   getWeatherForecast: (params = {}) => request(`/weather/forecast?${new URLSearchParams(params)}`),
-  getWeatherAlerts: () => request('/weather/alerts'),
 
   getCropDetails: (cropName) => request(`/dashboard/${encodeURIComponent(cropName)}/details`),
 
   signup: (payload) => post('/auth/signup', payload),
   login: (payload) => post('/auth/login', payload),
-  me: () => request('/auth/me'),
+  session: () => request('/auth/session'),
+  logout: () => post('/auth/logout', {}),
+  sendOTP: (phone, purpose) => post('/auth/otp/send', { phone, purpose, consent: true }),
+  loginOTP: (payload) => post('/auth/otp/login', payload),
+  verifyOTP: (payload) => post('/auth/otp/verify', payload),
+  entries: () => request('/diary'),
+  record: (payload) => post('/diary', payload),
+  toggle: (id, done) =>
+    request('/diary/' + id, { method: 'PATCH', body: JSON.stringify({ done }) }),
+  remove: (id) => request('/diary/' + id, { method: 'DELETE' }),
 
   getFarmerProfile: () => request('/farmer/profile'),
   addCrop: (crop) => post('/farmer/crops', crop),
   deleteCrop: (id) => request(`/farmer/crops/${id}`, { method: 'DELETE' }),
-  updateLocation: (location) => request('/farmer/location', { method: 'PUT', body: JSON.stringify({ location }) }),
+  updateLocation: (location) =>
+    request('/farmer/location', { method: 'PUT', body: JSON.stringify({ location }) }),
 
+  setWatch: (crop, target) =>
+    request('/farmer/watch', { method: 'PUT', body: JSON.stringify({ crop, target }) }),
   submitContact: (payload) => post('/contact', payload),
   getMessages: (adminKey) => request('/contact', { headers: { 'x-admin-key': adminKey } }),
   checkHealth: () => request('/health'),

@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import {
-  farmerCrops,
   cropStages,
   irrigationSchedule,
   fertilizerSchedule,
@@ -8,10 +7,6 @@ import {
 } from '../data/dashboard.js';
 
 const router = Router();
-
-router.get('/crops', (req, res) => {
-  res.json({ success: true, data: farmerCrops });
-});
 
 router.get('/:cropName/details', (req, res) => {
   const { cropName } = req.params;
