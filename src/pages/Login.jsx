@@ -84,10 +84,18 @@ export default function Login() {
     [busy, wait] = useState(false),
     [err, fail] = useState(''),
     [pending, prepare] = useState(null);
+  const [byName, setByName] = useState(true);
   const sign = mode === 'signup',
     otp = mode === 'otp';
   if (farmer) return <Navigate to={from || '/farmer-profile'} replace />;
+  function changeIdentifier() {
+    setByName(!byName);
+    prepare(null);
+    fail('');
+    display(false);
+  }
   function change(m) {
+    if (m === 'signup') setByName(true);
     switchTo(m);
     prepare(null);
     fail('');
@@ -114,7 +122,13 @@ export default function Login() {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(e.currentTarget));
     data.remember = !!data.remember;
-    if (otp || (sign && sms === 'ready')) prepare(data);
+    if (mode === 'login') {
+      const id = data.identifier.trim();
+      delete data.identifier;
+      if (/^[a-z]/i.test(id)) data.username = id;
+      else data.phone = id;
+    }
+    if (otp || (sign && !byName && sms === 'ready')) prepare(data);
     else submit(data);
   }
   return (
@@ -144,22 +158,68 @@ export default function Login() {
               <input name="name" minLength={2} maxLength={60} autoComplete="name" required />
             </label>
           )}
-          <label>
-            {t('Mobile number', 'मोबाइल नंबर')}
-            <div className="joined">
-              <span>+91</span>
+          {mode === 'login' ? (
+            <label>
+              {t('Username or mobile number', 'यूज़रनेम या मोबाइल नंबर')}
               <input
-                name="phone"
-                type="tel"
-                autoComplete="tel-national"
-                inputMode="tel"
-                placeholder={t('10-digit number', '10 अंकों का नंबर')}
-                minLength={10}
-                maxLength={22}
+                name="identifier"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                maxLength={24}
                 required
               />
-            </div>
-          </label>
+            </label>
+          ) : sign && byName ? (
+            <label>
+              {t('Username', 'यूज़रनेम')}
+              <input
+                name="username"
+                key="username"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder="kisan_123"
+                minLength={3}
+                maxLength={24}
+                pattern="[A-Za-z][A-Za-z0-9_]{2,23}"
+                aria-describedby="username-tip"
+                required
+              />
+              <small id="username-tip">
+                {t(
+                  'Use 3–24 letters, numbers or _. Start with a letter. No SMS needed.',
+                  'अंग्रेज़ी अक्षर से शुरू करें। 3–24 अक्षर, अंक या _ लिखें। SMS की ज़रूरत नहीं।',
+                )}
+              </small>
+            </label>
+          ) : (
+            <label>
+              {t('Mobile number', 'मोबाइल नंबर')}
+              <div className="joined">
+                <span>+91</span>
+                <input
+                  name="phone"
+                  type="tel"
+                  autoComplete="tel-national"
+                  inputMode="tel"
+                  placeholder={t('10-digit number', '10 अंकों का नंबर')}
+                  minLength={10}
+                  maxLength={22}
+                  required
+                />
+              </div>
+            </label>
+          )}
+          {sign && sms !== 'incomplete' && (
+            <button type="button" className="text" onClick={changeIdentifier} disabled={busy}>
+              {byName
+                ? sms === 'ready'
+                  ? t('Use mobile OTP instead', 'मोबाइल OTP से खाता बनाएँ')
+                  : t('Use mobile number instead', 'मोबाइल नंबर से खाता बनाएँ')
+                : t('Use a username instead', 'यूज़रनेम से खाता बनाएँ')}
+            </button>
+          )}
           {sign && (
             <label>
               {t('Village or town, state', 'गाँव या शहर, राज्य')}
@@ -200,7 +260,7 @@ export default function Login() {
             <input type="checkbox" name="remember" defaultChecked />
             {t('Keep me signed in for 30 days', '30 दिन तक लॉग इन रखें')}
           </label>
-          {sign && sms === 'incomplete' && (
+          {sign && !byName && sms === 'incomplete' && (
             <p role="alert">
               {t(
                 'SMS setup is incomplete. Ask the administrator to check the settings.',
@@ -208,11 +268,11 @@ export default function Login() {
               )}
             </p>
           )}
-          <button disabled={busy || offline || (sign && sms === 'incomplete')}>
+          <button disabled={busy || offline || (sign && !byName && sms === 'incomplete')}>
             {busy
               ? t('Please wait…', 'रुकें…')
               : sign
-                ? sms === 'ready'
+                ? !byName && sms === 'ready'
                   ? t('Continue', 'आगे बढ़ें')
                   : t('Create account', 'खाता बनाएँ')
                 : otp
@@ -248,6 +308,11 @@ export default function Login() {
           </>
         )}
         {err && <p role="alert">{err}</p>}
+        {pending && sign && (
+          <button type="button" className="light" onClick={changeIdentifier} disabled={busy}>
+            {t('Sign up with a username instead', 'यूज़रनेम से खाता बनाएँ')}
+          </button>
+        )}
         {pending && otp && (
           <button type="button" className="light" disabled={busy} onClick={() => change('login')}>
             {t('Use password', 'पासवर्ड से लॉग इन')}

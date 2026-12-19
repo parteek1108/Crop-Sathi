@@ -205,3 +205,71 @@ test('Price targets persist per user and reject bad inputs', async () => {
   assert.ok(!(await send('auth/session', null, other)).body.user.watch);
   assert.equal((await send('farmer/watch', { crop: null }, owner, 'PUT')).status, 200);
 });
+
+test('Username signups work independently of Verify and cannot take over phone accounts', async (t) => {
+  process.env.REQUIRE_SMS = 'true';
+  t.after(() => {
+    delete process.env.REQUIRE_SMS;
+  });
+  const signup = {
+    name: 'Jind farmer',
+    username: 'New_Khet1',
+    location: user.location,
+    password: user.password,
+  };
+  const calls = t.mock.method(globalThis, 'fetch', async () => {
+    throw Error('No external requests expected');
+  });
+  assert.equal((await send('auth/signup', { ...signup, phone: user.phone })).status, 400);
+  assert.equal((await send('auth/signup', { ...signup, username: user.phone })).status, 400);
+  assert.equal((await send('auth/signup', { ...signup, username: { $ne: null } })).status, 400);
+  assert.equal(
+    (await send('auth/otp/send', { username: signup.username, purpose: 'signup', consent: true }))
+      .status,
+    400,
+  );
+  const pair = await Promise.all([
+    send('auth/signup', signup),
+    send('auth/signup', { ...signup, username: 'new_KHET1' }),
+  ]);
+  assert.deepEqual(pair.map((r) => r.status).sort(), [201, 409]);
+  const account = pair.find((r) => r.status === 201);
+  const profile = account.body.user;
+  assert.equal(profile.username, 'new_khet1');
+  assert.equal(profile.verified, false);
+  assert.equal(profile.phone, undefined);
+  assert.equal(profile.passwordHash, undefined);
+  assert.match(account.raw, /Max-Age=2592000/);
+  assert.equal((await send('auth/session', null, account.cookie)).body.user.id, profile.id);
+  assert.equal((await send('auth/login', { ...signup, password: 'bad' })).status, 401);
+  const planting = await send(
+    'farmer/crops',
+    { name: 'Wheat', area: 2, plantedDate: indiaToday() },
+    account.cookie,
+  );
+  assert.equal(planting.status, 201);
+  assert.equal((await send('auth/logout', {}, account.cookie)).status, 200);
+  assert.equal((await send('auth/session', null, account.cookie)).body.user, null);
+  const login = await send('auth/login', { username: 'NEW_khet1', password: signup.password });
+  assert.equal(login.status, 200);
+  assert.equal(login.body.user.id, profile.id);
+  const farm = (await send('farmer/profile', null, login.cookie)).body.data;
+  assert.equal(farm.plantedCrops.length, 1);
+  assert.equal(
+    (await send('farmer/crops/' + farm.plantedCrops[0].id, null, login.cookie, 'DELETE')).status,
+    200,
+  );
+  const original = await findUserByPhone(user.phone);
+  assert.notEqual(original.id, profile.id);
+  assert.equal(
+    (
+      await send(
+        'auth/otp/send',
+        { phone: user.phone, purpose: 'verify', consent: true },
+        login.cookie,
+      )
+    ).status,
+    503,
+  );
+  assert.equal(calls.mock.callCount(), 0);
+});

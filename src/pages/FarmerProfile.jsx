@@ -170,8 +170,9 @@ export default function FarmerProfile({ diary = false }) {
               <div>
                 <h2>{farmer.name}</h2>
                 <p>
-                  <MapPin size={15} /> {farmer.resolvedLocation || farmer.location} · +91 ••••••
-                  {farmer.phone.slice(-4)} {farmer.verified && <ShieldCheck size={17} />}
+                  <MapPin size={15} /> {farmer.resolvedLocation || farmer.location} ·{' '}
+                  {farmer.username ? '@' + farmer.username : '+91 ••••••' + farmer.phone.slice(-4)}{' '}
+                  {farmer.verified && <ShieldCheck size={17} />}
                 </p>
               </div>
               <button className="light slim" onClick={() => edit(!location)}>
@@ -206,7 +207,7 @@ export default function FarmerProfile({ diary = false }) {
                   <ArrowRight size={17} />
                 </Link>
               )}
-              {!farmer.verified && sms === 'ready' && (
+              {farmer.phone && !farmer.verified && sms === 'ready' && (
                 <button className="light slim" onClick={() => start(!verify)}>
                   {verify
                     ? t('Cancel', 'रद्द करें')
@@ -214,7 +215,7 @@ export default function FarmerProfile({ diary = false }) {
                 </button>
               )}
             </div>
-            {verify && !farmer.verified && (
+            {verify && farmer.phone && !farmer.verified && (
               <OTPForm
                 phone={farmer.phone}
                 purpose="verify"

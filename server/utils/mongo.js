@@ -53,6 +53,7 @@ export async function connectApp() {
     const { db } = connection;
     await Promise.all([
       db.collection('users').createIndex({ phone: 1 }, { unique: true }),
+      db.collection('usernameUsers').createIndex({ username: 1 }, { unique: true }),
       db.collection('entries').createIndex({ user_id: 1, day: -1, _id: -1 }),
       db.collection('sessions').createIndex({ user_id: 1 }),
       ...['sessions', 'challenges', 'attempts'].map((name) =>

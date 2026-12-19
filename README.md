@@ -4,6 +4,8 @@ A mobile-first farm dashboard built with React, Express, Node.js and MongoDB. St
 
 Farmers can look up nearby mandi reports, compare money left after transport, read the weather, explore crops and keep personal records. The main controls support Hindi and English. Some reference material, place names and provider messages remain in English. Reading aloud and voice input depend on device and browser support.
 
+[Open Crop Sathi](https://crop-sathi-bh7k.onrender.com/) to check weather and prices without signing in. To save your farm, select **Sign up**, enter a name, username, town and password, then choose **Create account**. To register a mobile number instead, select **Use mobile OTP instead**. Each method creates a separate account.
+
 ## Start on Windows
 
 1. Install [Node.js 24 LTS](https://nodejs.org/) or newer and extract the entire archive to a new folder. Keep an independent backup of your previous version, especially any private data.
@@ -57,9 +59,11 @@ Check [India SMS geo permissions](https://www.twilio.com/docs/verify/preventing-
 
 **Check and save Twilio** reads the service without sending a message. To test actual delivery, use your own eligible Indian number, start signup, read the consent notice, choose **Send SMS code** and enter the received code in the app. Usage charges may apply. Use Verify logs in the console to diagnose blocked delivery. Never share the verification code.
 
-Twilio settings enable mandatory verification for new accounts. The server stores the provider's reference, purpose and expiry. Twilio checks the code. A match must be approved for the same phone and reference. The app enforces a 60-second resend delay, a ten-minute maximum challenge lifetime, four send attempts per number per hour and further IP and daily limits. With no Twilio settings, password signup works and the number stays unverified. Partial configuration or REQUIRE_SMS=true with missing credentials blocks new signups. Verified users can sign in with a code or password.
+Twilio settings enable mandatory verification for new mobile accounts. The server stores the provider's reference, purpose and expiry. Twilio checks the code. A match must be approved for the same phone and reference. The app enforces a 60-second resend delay, a ten-minute maximum challenge lifetime, four send attempts per number per hour and further IP and daily limits. With no Twilio settings, password signup works and the number stays unverified. Partial configuration or REQUIRE_SMS=true with missing credentials blocks new mobile signups. Verified users can sign in with a code or password.
 
 ## Account persistence and migration
+
+Username accounts use a separate MongoDB collection and a unique lowercase username. They cannot claim a phone number, receive phone codes or access an existing mobile account. Sign in using the username or registered phone number you chose.
 
 Signup creates a session immediately. **Keep me signed in for 30 days** is on by default. On a shared computer, clear it for a session cookie with a 12-hour server limit, then explicitly log out. Stay on the same hostname and browser profile. Private tabs, clearing site data and switching between localhost and 127.0.0.1 affect cookies.
 
@@ -95,7 +99,9 @@ The setup server binds to a loopback address with a one-time path and checks the
 
 For manual configuration see `server/.env.example`. Environment variables override saved settings, followed by server/.env. Use one credential source and restart after changes. CROP_SATHI_DATA_DIR selects another private settings directory. ADMIN_KEY can be set to enable the protected feedback endpoint. Do not expose any credential in frontend code or a VITE_ variable.
 
-This release runs locally. A public deployment requires a separate HTTPS host and security review. Use production secrets, NODE_ENV=production, REQUIRE_SMS=true for verified signups, a restricted database user and network policy, persistent storage for price history, backups and SMS spending limits. Configure the proxy to preserve the original Host. Check provider terms and privacy requirements before public or commercial use.
+When the host cannot retrieve a forecast, the browser requests it directly from Open-Meteo with the selected coordinates, without account credentials. Both paths validate the same seven dates in Indian time. A failed forecast never produces placeholder temperatures or rainfall.
+
+Render builds the app with `npm ci --include=dev && npm run build` and starts `node server/index.js`. A successful Verify service check in `/api/health` only confirms read access. Check Twilio Verify logs for delivery status. Use production secrets, NODE_ENV=production, REQUIRE_SMS=true for verified mobile signups, a restricted database user and network policy, persistent storage for price history, backups and SMS spending limits. Configure the proxy to preserve the original Host. Check provider terms and privacy requirements before public or commercial use.
 
 ## Development and tests
 

@@ -71,6 +71,7 @@ const signup = async () => {
   await page.goto(base + '/farmer-profile');
   await click('Sign up');
   await fill('name', 'Browser Farmer');
+  await click('Use mobile number instead');
   await fill('phone', '9000000101');
   await fill('location', 'Jind, Haryana');
   await fill('password', 'Only-For-Testing');
@@ -149,7 +150,7 @@ try {
   await visible('Welcome back');
   await page.goto(base + '/diary');
   await visible('Welcome back');
-  await fill('phone', '9000000101');
+  await fill('identifier', '9000000101');
   await fill('password', 'wrong-password');
   await page.locator('form').getByRole('button', { name: 'Log in', exact: true }).click();
   await visible('Incorrect mobile number or password.');
@@ -191,6 +192,7 @@ try {
   await page.goto(base + '/login');
   await click('Sign up');
   await fill('name', 'OTP Test');
+  await click('Use mobile OTP instead');
   await fill('phone', '9000000102');
   await fill('location', 'Karnal');
   await fill('password', 'Only-For-Testing');
@@ -214,6 +216,25 @@ try {
   console.log(
     'PASS price watch and SMS onboarding/login screens using isolated provider responses (no SMS sent)',
   );
+  await click('Log out');
+  await click('Sign up');
+  await fill('name', 'Username Farmer');
+  await fill('username', 'new_Farm2');
+  await fill('location', 'Jind');
+  await fill('password', 'Only-For-Testing');
+  await screen('name-signup');
+  await click('Create account');
+  await visible('Username Farmer');
+  await page.getByText(/@new_farm2/).waitFor();
+  await page.reload();
+  await visible('Username Farmer');
+  await click('Log out');
+  await fill('identifier', 'NEW_farm2');
+  await fill('password', 'Only-For-Testing');
+  await page.locator('form').getByRole('button', { name: 'Log in', exact: true }).click();
+  await visible('Username Farmer');
+  await screen('name-profile');
+  console.log('PASS username signup, persistence, profile and password login with SMS enabled');
   assert.deepEqual(errors, []);
   console.log(
     'PASS Hindi town lookup, language persistence, offline app shell, feedback and JavaScript error checks',

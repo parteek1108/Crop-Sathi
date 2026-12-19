@@ -105,6 +105,11 @@ export function errorText(e, hi) {
   if (!hi) return e.message;
   return (
     {
+      'This username is taken. Try another or log in.':
+        'यह यूज़रनेम पहले से लिया गया है। दूसरा चुनें या लॉग इन करें।',
+      'Start with a letter. Use 3 to 24 letters, numbers or underscores.':
+        'अंग्रेज़ी अक्षर से शुरू करें। 3 से 24 अक्षर, अंक या _ लिखें।',
+      'Incorrect username or password.': 'यूज़रनेम या पासवर्ड गलत है।',
       'Incorrect mobile number or password.': 'मोबाइल नंबर या पासवर्ड गलत है।',
       'Incorrect or expired OTP. Try again.': 'कोड गलत है या उसका समय खत्म हो गया।',
       'This number is already registered. Sign in instead.': 'यह नंबर पहले से जुड़ा है। लॉग इन करें।',

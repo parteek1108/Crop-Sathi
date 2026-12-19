@@ -4,11 +4,16 @@ import { normalizePhone } from './phone.js';
 import { connectApp } from './mongo.js';
 export const { db, client } = await connectApp();
 const users = db.collection('users');
+// Username accounts cannot reserve a mobile number. Keep the existing unique
+// phone index and every existing user's id intact, including active sessions.
+const usernameUsers = db.collection('usernameUsers');
+const accounts = (id) => (id.startsWith('username:') ? usernameUsers : users);
 const messages = db.collection('messages');
 export const publicUser = ({
   id,
   name,
   phone,
+  username,
   location,
   district,
   resolvedLocation,
@@ -22,6 +27,7 @@ export const publicUser = ({
   id,
   name,
   phone,
+  username,
   location,
   district,
   resolvedLocation,
@@ -32,8 +38,26 @@ export const publicUser = ({
   watch,
   verified: Boolean(verified),
 });
-export const findUserById = (id) => users.findOne({ _id: id });
+export const findUserById = (id) => accounts(id).findOne({ _id: id });
+export const findUserByName = (username) => usernameUsers.findOne({ username });
 export const findUserByPhone = (phone) => users.findOne({ phone });
+export async function createUsernameUser({ username, name, location, passwordHash, geo }) {
+  const id = 'username:' + randomUUID();
+  const user = {
+    ...geo,
+    id,
+    _id: id,
+    username,
+    name,
+    location,
+    passwordHash,
+    verified: false,
+    crops: [],
+    createdAt: new Date().toISOString(),
+  };
+  await usernameUsers.insertOne(user);
+  return user;
+}
 export async function createUser({
   phone,
   passwordHash,
@@ -56,16 +80,23 @@ export async function createUser({
   return user;
 }
 export const updateProfile = (user, fields) =>
-  users.findOneAndUpdate({ _id: user.id }, { $set: fields }, { returnDocument: 'after' });
+  accounts(user.id).findOneAndUpdate(
+    { _id: user.id },
+    { $set: fields },
+    { returnDocument: 'after' },
+  );
 export async function addCrop(userId, crop) {
-  const r = await users.updateOne(
+  const r = await accounts(userId).updateOne(
     { _id: userId, 'crops.29': { $exists: false } },
     { $push: { crops: crop } },
   );
   return r.modifiedCount;
 }
 export async function deleteCrop(userId, id) {
-  const r = await users.updateOne({ _id: userId, 'crops.id': id }, { $pull: { crops: { id } } });
+  const r = await accounts(userId).updateOne(
+    { _id: userId, 'crops.id': id },
+    { $pull: { crops: { id } } },
+  );
   // Keep the historical name with each entry even after a crop is removed.
   if (r.modifiedCount)
     await db
